@@ -89,7 +89,8 @@ android {
 
     testOptions {
         unitTests {
-            isIncludeAndroidResources = true
+            // Tắt để Robolectric không nạp merged manifest và chạy MlKitInitProvider
+            isIncludeAndroidResources = false
             all {
                 it.jvmArgs(
                     "--add-opens=java.base/java.lang=ALL-UNNAMED",
@@ -146,8 +147,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("org.robolectric:shadows-playservices:4.14.1")
-    testImplementation("androidx.test:core:1.6.1") // Thêm dòng này
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
