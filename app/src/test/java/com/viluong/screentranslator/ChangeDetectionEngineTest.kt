@@ -1,21 +1,37 @@
 package com.viluong.screentranslator
 
 import android.graphics.Rect
+import androidx.test.core.app.ApplicationProvider
+import com.google.mlkit.common.sdkinternal.MlKitContext
 import com.viluong.screentranslator.diagnostics.DiagnosticLogger
 import com.viluong.screentranslator.model.OcrBlock
 import com.viluong.screentranslator.model.OcrScript
 import com.viluong.screentranslator.model.TranslationOverlayItem
 import com.viluong.screentranslator.ocr.ChangeDetectionEngine
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], manifest = Config.NONE)
+@Config(sdk = [34])
 class ChangeDetectionEngineTest {
+
+    private lateinit var mlKitContext: MlKitContext
+
+    @Before
+    fun setUp() {
+        mlKitContext = MlKitContext.initialize(ApplicationProvider.getApplicationContext())
+    }
+
+    @After
+    fun tearDown() {
+        mlKitContext.delete()
+    }
 
     private fun rect(left: Int, top: Int, right: Int, bottom: Int): Rect =
         Rect(left, top, right, bottom)
@@ -176,8 +192,4 @@ class ChangeDetectionEngineTest {
         assertEquals(0f, ChangeDetectionEngine.computeIoU(a, b), 0.001f)
         assertEquals(
             1f,
-            ChangeDetectionEngine.computeIoU(rect(0, 0, 100, 100), rect(0, 0, 100, 100)),
-            0.001f
-        )
-    }
-}
+            ChangeDetectionEngine.computeIoU(rect(0, 0,
