@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import com.viluong.screentranslator.diagnostics.DiagnosticLogger
@@ -19,12 +20,16 @@ import com.viluong.screentranslator.ui.SettingsActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Module 13: OverlayManager
  * Manages two decoupled WindowManager overlays:
- *  1) Non-touchable Mode A text overlay (FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE | FLAG_SECURE)
- *     so scrolling and touching underlying apps works seamlessly.
+ *  1) Non-touchable Mode A text overlay (FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE) WITHOUT FLAG_SECURE
+ *     on the MATCH_PARENT surface so Android MediaProjection does not redact/black-out the underlying
+ *     display when overlays are active. Keeps translated items persistently until user stops or
+ *     a confirmed scroll/navigation replaces them.
  *  2) Interactive FloatingControlPanel (FLAG_NOT_FOCUSABLE | FLAG_SECURE) with zero full-screen blur
  *     so underlying app icons and content remain 100% sharp and legible.
  */
@@ -129,6 +134,27 @@ class OverlayManager(
         }
     }
 
+    /**
+     * Temporarily hides or restores the text overlay view ONLY during a clean-frame snapshot
+     * after a confirmed scroll/screen change, without clearing [latestItems] or detaching WindowManager.
+     * Never triggered during idle reading or TTS playback.
+     */
+    fun setTextOverlayVisibleSync(visible: Boolean, timeoutMs: Long = 80L) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            textRenderer?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+            return
+        }
+        val latch = CountDownLatch(1)
+        mainHandler.post {
+            try {
+                textRenderer?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+            } finally {
+                latch.countDown()
+            }
+        }
+        runCatching { latch.await(timeoutMs, TimeUnit.MILLISECONDS) }
+    }
+
     fun onDisplayMetricsChanged() {
         mainHandler.post {
             if (!_isAttached.value) return@post
@@ -173,8 +199,7 @@ class OverlayManager(
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START

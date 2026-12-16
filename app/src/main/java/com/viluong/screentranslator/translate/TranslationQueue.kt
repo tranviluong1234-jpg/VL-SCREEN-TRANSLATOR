@@ -4,6 +4,7 @@ import com.viluong.screentranslator.data.TranslationHistoryRepository
 import com.viluong.screentranslator.diagnostics.DiagnosticLogger
 import com.viluong.screentranslator.model.OcrBlock
 import com.viluong.screentranslator.model.TranslationOverlayItem
+import com.viluong.screentranslator.ocr.ChangeDetectionEngine
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -59,7 +60,8 @@ class TranslationQueue(
                         averageLineHeightPx = block.averageLineHeightPx,
                         sampledBgColor = block.estimatedBgColor,
                         contentVersion = contentVersion,
-                        isFromCache = true
+                        isFromCache = true,
+                        stableKey = ChangeDetectionEngine.computeStableKey(block.text, block.boundingBox)
                     )
                 }
 
@@ -92,7 +94,8 @@ class TranslationQueue(
                                 averageLineHeightPx = block.averageLineHeightPx,
                                 sampledBgColor = block.estimatedBgColor,
                                 contentVersion = contentVersion,
-                                isFromCache = false
+                                isFromCache = false,
+                                stableKey = ChangeDetectionEngine.computeStableKey(block.text, block.boundingBox)
                             )
                         }
                         is OfflineTranslationEngine.TranslationOutcome.MissingModel -> {

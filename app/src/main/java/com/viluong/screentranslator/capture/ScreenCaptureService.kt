@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -68,7 +70,11 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
     private var currentDisplayedItems: List<TranslationOverlayItem> = emptyList()
 
     private val hasNewImage = AtomicBoolean(false)
-    private val lastImageAvailableAtMs = AtomicLong(0L)
+    private val frameSequence = AtomicLong(0L)
+    private val suppressMotionUntilMs = AtomicLong(0L)
+    private val needsBaselineSync = AtomicBoolean(false)
+    private val forceScanRequested = AtomicBoolean(false)
+    private val pipelineMutex = Mutex()
     private var latestCachedBitmap: Bitmap? = null
 
     private var captureWidth = 0
@@ -232,7 +238,7 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
                 if (bmp != null) {
                     replaceCachedBitmap(bmp)
                     hasNewImage.set(true)
-                    lastImageAvailableAtMs.set(System.currentTimeMillis())
+                    frameSequence.incrementAndGet()
                 }
             } finally {
                 image.close()
@@ -261,10 +267,11 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
 
     /**
      * Core Smart Scroll Loop:
-     * - Reacts immediately when VirtualDisplay emits a new frame.
-     * - Uses cached latest frame when user stops scrolling (VirtualDisplay stops emitting new frames)
-     *   so settleDelay (250-400ms) ALWAYS triggers OCR & translation reliably.
-     * - Runs a gentle 2.5s safety check if an app animates subtly without triggering motion threshold.
+     * - Triggers initial scan immediately on session start or user resume.
+     * - Detects genuine content motion outside status/nav/panel regions and runs OCR+translation
+     *   ONLY after scroll settles (250-400ms).
+     * - Never runs idle re-OCR loops or clears displayed translations before new results complete,
+     *   ensuring translated text remains visible indefinitely until user stops or scrolls/switches app.
      */
     private fun startSmartScrollLoop() {
         scanLoopJob?.cancel()
@@ -272,7 +279,6 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
             var pendingScrollSettle = false
             var lastMotionDetectedAtMs = 0L
             var forceImmediateScan = true
-            var lastOcrCompletedAtMs = 0L
 
             while (isActive) {
                 val status = _snapshot.value.serviceStatus
@@ -288,20 +294,46 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
                 }
                 val settleDelay = latestSettings.scrollSettleDelayMs.coerceIn(250L, 400L)
                 val now = System.currentTimeMillis()
+                val panelBounds = app.screenFrameProcessor.getControlPanelBounds()
+                val ignoreRects = if (panelBounds != null) listOf(panelBounds) else emptyList()
 
-                if (hasNewImage.compareAndSet(true, false)) {
+                if (forceScanRequested.compareAndSet(true, false)) {
+                    pendingScrollSettle = false
                     val snapshotBmp = copyCachedBitmap()
                     if (snapshotBmp != null) {
                         try {
-                            val diff = app.changeDetectionEngine.evaluateFrameChange(snapshotBmp)
+                            runOcrAndTranslatePipeline(
+                                initialBitmap = snapshotBmp,
+                                screenChangedSignificantly = false
+                            )
+                        } finally {
+                            if (!snapshotBmp.isRecycled) snapshotBmp.recycle()
+                        }
+                    }
+                } else if (hasNewImage.compareAndSet(true, false)) {
+                    val snapshotBmp = copyCachedBitmap()
+                    if (snapshotBmp != null) {
+                        try {
                             if (forceImmediateScan) {
                                 forceImmediateScan = false
                                 pendingScrollSettle = false
-                                runOcrAndTranslatePipeline(snapshotBmp)
-                                lastOcrCompletedAtMs = System.currentTimeMillis()
-                            } else if (diff.isSignificantChange) {
-                                pendingScrollSettle = true
-                                lastMotionDetectedAtMs = now
+                                app.changeDetectionEngine.syncBaseline(snapshotBmp)
+                                runOcrAndTranslatePipeline(
+                                    initialBitmap = snapshotBmp,
+                                    screenChangedSignificantly = true
+                                )
+                            } else if (now < suppressMotionUntilMs.get() || needsBaselineSync.compareAndSet(true, false)) {
+                                // Frame emitted by our own overlay render/restore: sync baseline instead of triggering scroll
+                                app.changeDetectionEngine.syncBaseline(snapshotBmp)
+                            } else {
+                                val diff = app.changeDetectionEngine.evaluateFrameChange(
+                                    bitmap = snapshotBmp,
+                                    ignoreRects = ignoreRects
+                                )
+                                if (diff.isSignificantChange) {
+                                    pendingScrollSettle = true
+                                    lastMotionDetectedAtMs = now
+                                }
                             }
                         } finally {
                             if (!snapshotBmp.isRecycled) snapshotBmp.recycle()
@@ -313,36 +345,25 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
                         try {
                             forceImmediateScan = false
                             pendingScrollSettle = false
-                            runOcrAndTranslatePipeline(snapshotBmp)
-                            lastOcrCompletedAtMs = System.currentTimeMillis()
+                            app.changeDetectionEngine.syncBaseline(snapshotBmp)
+                            runOcrAndTranslatePipeline(
+                                initialBitmap = snapshotBmp,
+                                screenChangedSignificantly = true
+                            )
                         } finally {
                             if (!snapshotBmp.isRecycled) snapshotBmp.recycle()
                         }
                     }
                 } else if (pendingScrollSettle && (now - lastMotionDetectedAtMs) >= settleDelay) {
-                    // Finger lifted & screen settled -> translate the latest cached frame even if no new frame arrived
+                    // Finger lifted & screen settled -> capture clean underlying frame and update overlays
                     pendingScrollSettle = false
                     val snapshotBmp = copyCachedBitmap()
                     if (snapshotBmp != null) {
                         try {
-                            app.changeDetectionEngine.evaluateFrameChange(snapshotBmp)
-                            runOcrAndTranslatePipeline(snapshotBmp)
-                            lastOcrCompletedAtMs = System.currentTimeMillis()
-                        } finally {
-                            if (!snapshotBmp.isRecycled) snapshotBmp.recycle()
-                        }
-                    }
-                } else if (
-                    lastImageAvailableAtMs.get() > lastOcrCompletedAtMs &&
-                    (now - lastImageAvailableAtMs.get()) >= settleDelay &&
-                    (now - lastOcrCompletedAtMs) >= 1200L
-                ) {
-                    // Fallback: catch gradual screen updates (e.g. async page load)
-                    val snapshotBmp = copyCachedBitmap()
-                    if (snapshotBmp != null) {
-                        try {
-                            runOcrAndTranslatePipeline(snapshotBmp)
-                            lastOcrCompletedAtMs = System.currentTimeMillis()
+                            runOcrAndTranslatePipeline(
+                                initialBitmap = snapshotBmp,
+                                screenChangedSignificantly = true
+                            )
                         } finally {
                             if (!snapshotBmp.isRecycled) snapshotBmp.recycle()
                         }
@@ -354,34 +375,69 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
         }
     }
 
-    private suspend fun runOcrAndTranslatePipeline(bitmap: Bitmap) {
-        if (_snapshot.value.serviceStatus != ServiceStatus.ACTIVE) return
+    /**
+     * Momentarily hides the non-FLAG_SECURE text overlay ONLY during a confirmed scroll/resume
+     * frame capture so MediaProjection sees the clean underlying text, without clearing
+     * [currentDisplayedItems] or detaching the overlay window.
+     */
+    private suspend fun captureCleanUnderlyingFrame(fallbackBitmap: Bitmap): Pair<Bitmap, Boolean> {
+        if (currentDisplayedItems.isEmpty() || !_snapshot.value.overlayAttached) {
+            return fallbackBitmap to false
+        }
+        val seqBeforeHide = frameSequence.get()
+        app.overlayManager.setTextOverlayVisibleSync(false)
+        try {
+            var waited = 0L
+            while (waited < 90L && frameSequence.get() == seqBeforeHide) {
+                delay(15L)
+                waited += 15L
+            }
+            val cleanCopy = if (frameSequence.get() > seqBeforeHide) copyCachedBitmap() else null
+            return if (cleanCopy != null) {
+                cleanCopy to true
+            } else {
+                fallbackBitmap to false
+            }
+        } finally {
+            app.overlayManager.setTextOverlayVisibleSync(true)
+            needsBaselineSync.set(true)
+            suppressMotionUntilMs.set(System.currentTimeMillis() + 260L)
+        }
+    }
+
+    private suspend fun runOcrAndTranslatePipeline(
+        initialBitmap: Bitmap,
+        screenChangedSignificantly: Boolean
+    ) = pipelineMutex.withLock {
+        if (_snapshot.value.serviceStatus != ServiceStatus.ACTIVE) return@withLock
         updateSnapshot { copy(ocrBusy = true) }
 
+        var dedicatedCleanBmp: Bitmap? = null
         try {
+            val (captureBitmap, ownsCleanCopy) = captureCleanUnderlyingFrame(initialBitmap)
+            if (ownsCleanCopy) {
+                dedicatedCleanBmp = captureBitmap
+            }
+
             val ocrStart = System.currentTimeMillis()
-            val rawBlocks = app.textRecognitionEngine.recognize(bitmap, latestSettings.preferredOcrScript)
+            val rawBlocks = app.textRecognitionEngine.recognize(captureBitmap, latestSettings.preferredOcrScript)
             val ocrLatency = System.currentTimeMillis() - ocrStart
 
             val enrichedBlocks = rawBlocks.map { block ->
-                val bgSample = app.screenFrameProcessor.sampleSurroundingBackground(bitmap, block.boundingBox)
+                val bgSample = app.screenFrameProcessor.sampleSurroundingBackground(captureBitmap, block.boundingBox)
                 block.copy(estimatedBgColor = bgSample)
             }
 
+            val hasContrast = app.changeDetectionEngine.hasVisualContrast(captureBitmap)
             val diffResult = app.changeDetectionEngine.diffOcrBlocks(
                 newBlocks = enrichedBlocks,
                 currentOverlayItems = currentDisplayedItems,
-                screenHeight = bitmap.height
+                screenHeight = captureBitmap.height,
+                screenChangedSignificantly = screenChangedSignificantly,
+                frameHasVisualContrast = hasContrast
             )
 
-            currentDisplayedItems = diffResult.retainedItems
-            app.overlayManager.updateTranslations(
-                items = currentDisplayedItems,
-                settings = latestSettings,
-                frameWidth = bitmap.width,
-                frameHeight = bitmap.height
-            )
-
+            // IMPORTANT: Do NOT clear or overwrite currentDisplayedItems before new translations complete!
             val blocksWithLang = mutableListOf<Pair<com.viluong.screentranslator.model.OcrBlock, String>>()
             for (block in diffResult.blocksNeedingTranslation) {
                 val detected = app.languageDetectionEngine.detectForBlock(
@@ -399,16 +455,28 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
                 contentVersion = diffResult.contentVersion
             )
 
+            if (_snapshot.value.serviceStatus != ServiceStatus.ACTIVE) {
+                return@withLock
+            }
+
             val merged = (diffResult.retainedItems + batch.items)
                 .sortedBy { it.readingOrder }
 
-            currentDisplayedItems = merged
-            app.overlayManager.updateTranslations(
-                items = merged,
-                settings = latestSettings,
-                frameWidth = bitmap.width,
-                frameHeight = bitmap.height
-            )
+            // Preserve existing overlay if translation returned nothing solely due to missing model
+            val shouldKeepPreviousOnMissingModel =
+                merged.isEmpty() && batch.missingModelLanguage != null && currentDisplayedItems.isNotEmpty()
+
+            if (!shouldKeepPreviousOnMissingModel) {
+                currentDisplayedItems = merged
+                app.overlayManager.updateTranslations(
+                    items = merged,
+                    settings = latestSettings,
+                    frameWidth = captureBitmap.width,
+                    frameHeight = captureBitmap.height
+                )
+                needsBaselineSync.set(true)
+                suppressMotionUntilMs.set(System.currentTimeMillis() + 260L)
+            }
 
             if (latestSettings.ttsEnabled && batch.items.isNotEmpty()) {
                 withContext(Dispatchers.Main) {
@@ -419,7 +487,7 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
             updateSnapshot {
                 copy(
                     ocrBusy = false,
-                    activeBlockCount = merged.size,
+                    activeBlockCount = currentDisplayedItems.size,
                     lastOcrLatencyMs = ocrLatency,
                     lastTranslationLatencyMs = batch.lastLatencyMs,
                     cacheHitRatePercent = app.translationCache.hitRatePercent(),
@@ -437,6 +505,7 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
                 )
             }
         } finally {
+            dedicatedCleanBmp?.let { if (!it.isRecycled) it.recycle() }
             updateSnapshot { copy(ocrBusy = false) }
         }
     }
@@ -493,16 +562,7 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
             app.overlayManager.updateSettingsAndStatus(latestSettings, paused = false)
             startForegroundCompat(paused = false)
             app.diagnosticLogger.info("ScreenCaptureService", "Tiếp tục dịch màn hình")
-            lifecycleScope.launch(Dispatchers.Default) {
-                val bmp = copyCachedBitmap()
-                if (bmp != null) {
-                    try {
-                        runOcrAndTranslatePipeline(bmp)
-                    } finally {
-                        if (!bmp.isRecycled) bmp.recycle()
-                    }
-                }
-            }
+            forceScanRequested.set(true)
         }
     }
 
@@ -510,6 +570,10 @@ class ScreenCaptureService : LifecycleService(), OverlayManager.Callbacks {
         app.diagnosticLogger.info("ScreenCaptureService", "Dừng phiên chụp: $reason")
         scanLoopJob?.cancel()
         scanLoopJob = null
+        forceScanRequested.set(false)
+        needsBaselineSync.set(false)
+        suppressMotionUntilMs.set(0L)
+        frameSequence.set(0L)
         currentDisplayedItems = emptyList()
         app.overlayManager.detach()
         app.ttsEngine.clearSessionHistory()

@@ -13,8 +13,7 @@ import java.nio.ByteBuffer
  * Module 6: ScreenFrameProcessor
  * Converts ImageReader frames into ARGB_8888 Bitmaps safely across all GPU row strides
  * (handling Honor/Qualcomm/MediaTek planes where the final row omits trailing stride padding).
- * Only masks the interactive FloatingControlPanel bounds; translated text overlays use FLAG_SECURE
- * so they are never masked over new underlying text during scrolling.
+ * Masks the interactive FloatingControlPanel bounds so panel UI controls are never OCR'd.
  */
 class ScreenFrameProcessor(private val logger: DiagnosticLogger) {
 
@@ -29,6 +28,8 @@ class ScreenFrameProcessor(private val logger: DiagnosticLogger) {
     fun updateControlPanelBounds(rect: Rect?) {
         panelExclusionRect = rect?.let { Rect(it) }
     }
+
+    fun getControlPanelBounds(): Rect? = panelExclusionRect?.let { Rect(it) }
 
     fun processImageToBitmap(image: Image, targetWidth: Int, targetHeight: Int): Bitmap? {
         return try {

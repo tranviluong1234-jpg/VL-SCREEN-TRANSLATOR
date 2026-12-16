@@ -13,10 +13,13 @@ import kotlin.math.min
 /**
  * Module 7: ChangeDetectionEngine (Smart Scroll Translation Core)
  *
- * 1. Compares downsampled frame grid luminance against previous frame to detect motion (150-250ms).
+ * 1. Compares downsampled 16x24 frame grid luminance against previous baseline while ignoring
+ *    status bar, navigation bar, and FloatingControlPanel regions so idle clock/battery updates
+ *    never trigger spurious re-OCR.
  * 2. Waits for scroll settle delay (250-400ms) before triggering heavy OCR.
- * 3. Diffs new OCR blocks against previous blocks to keep existing visible items,
- *    deduplicate unchanged text, evict off-screen items, and prioritize viewport-centered new blocks.
+ * 3. Reconciles new OCR blocks against existing overlays by stable key & normalized text,
+ *    preserving unchanged translations, preventing premature wipes when no real screen change
+ *    occurred, and avoiding 1-2px jitter flicker.
  */
 class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
 
@@ -42,10 +45,14 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
 
     /**
      * Computes a compact 16x24 luminance signature to detect screen motion or content updates
-     * with minimal CPU/battery overhead.
+     * with minimal CPU/battery overhead, ignoring system status/nav bars and [ignoreRects].
      */
     @Synchronized
-    fun evaluateFrameChange(bitmap: Bitmap, changeThreshold: Float = 0.015f): FrameDiffResult {
+    fun evaluateFrameChange(
+        bitmap: Bitmap,
+        changeThreshold: Float = 0.025f,
+        ignoreRects: List<Rect> = emptyList()
+    ): FrameDiffResult {
         val currentSig = computeGridSignature(bitmap)
         val prev = previousSignature
 
@@ -60,6 +67,12 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
             )
         }
 
+        val stepX = max(1, bitmap.width / gridCols)
+        val stepY = max(1, bitmap.height / gridRows)
+        val topStatusLimit = (bitmap.height * 0.055f).toInt()
+        val bottomNavStart = (bitmap.height * 0.955f).toInt()
+
+        var activeCells = 0
         var changedCells = 0
         var minCol = gridCols
         var maxCol = -1
@@ -67,9 +80,18 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
         var maxRow = -1
 
         for (r in 0 until gridRows) {
+            val centerY = (r * stepY + stepY / 2).coerceIn(0, bitmap.height - 1)
+            if (centerY < topStatusLimit || centerY > bottomNavStart) {
+                continue
+            }
             for (c in 0 until gridCols) {
+                val centerX = (c * stepX + stepX / 2).coerceIn(0, bitmap.width - 1)
+                if (ignoreRects.any { it.contains(centerX, centerY) }) {
+                    continue
+                }
+                activeCells++
                 val idx = r * gridCols + c
-                if (abs(currentSig[idx] - prev[idx]) > 10) {
+                if (abs(currentSig[idx] - prev[idx]) > 14) {
                     changedCells++
                     if (c < minCol) minCol = c
                     if (c > maxCol) maxCol = c
@@ -80,7 +102,7 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
         }
 
         previousSignature = currentSig
-        val ratio = changedCells.toFloat() / (gridCols * gridRows).toFloat()
+        val ratio = if (activeCells > 0) changedCells.toFloat() / activeCells.toFloat() else 0f
         val region = if (maxCol >= minCol && maxRow >= minRow) {
             val cellW = bitmap.width / gridCols
             val cellH = bitmap.height / gridRows
@@ -102,20 +124,74 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
     }
 
     /**
-     * Diffs fresh OCR blocks against currently displayed translations:
-     * - Retains items whose normalized text still exists on screen (updating boundingBox if scrolled slightly).
-     * - Schedules only genuinely new or altered blocks for translation, ordered by viewport center priority.
+     * Syncs the frame luminance baseline without signaling a motion/scroll event.
+     * Used after our own overlay finishes rendering so overlay pixels never self-trigger re-OCR.
+     */
+    @Synchronized
+    fun syncBaseline(bitmap: Bitmap) {
+        previousSignature = computeGridSignature(bitmap)
+        previousWidth = bitmap.width
+        previousHeight = bitmap.height
+    }
+
+    /**
+     * Detects whether the bitmap has real visual contrast (not a solid black/blank transition frame).
+     */
+    fun hasVisualContrast(bitmap: Bitmap): Boolean {
+        val sig = computeGridSignature(bitmap)
+        if (sig.isEmpty()) return false
+        var minL = 255
+        var maxL = 0
+        for (v in sig) {
+            if (v < minL) minL = v
+            if (v > maxL) maxL = v
+        }
+        return (maxL - minL) >= 6
+    }
+
+    /**
+     * Reconciles fresh OCR blocks against currently displayed translations:
+     * - If no significant screen change occurred and OCR returns empty/partial results, keeps
+     *   visible translations intact instead of wiping the overlay.
+     * - Retains items whose normalized text/stableKey still exists on screen (updating boundingBox
+     *   smoothly while avoiding sub-4px OCR jitter).
+     * - Schedules only genuinely new or altered blocks for translation, ordered by viewport center.
      */
     @Synchronized
     fun diffOcrBlocks(
         newBlocks: List<OcrBlock>,
         currentOverlayItems: List<TranslationOverlayItem>,
-        screenHeight: Int
+        screenHeight: Int,
+        screenChangedSignificantly: Boolean = true,
+        frameHasVisualContrast: Boolean = true
     ): BlockDiffResult {
         val nextVersion = ++contentVersionCounter
+
+        if (newBlocks.isEmpty()) {
+            if ((!screenChangedSignificantly || !frameHasVisualContrast) && currentOverlayItems.isNotEmpty()) {
+                val kept = currentOverlayItems.map { it.copy(contentVersion = nextVersion) }
+                logger.info(
+                    "ChangeDetection",
+                    "Diff OCR v$nextVersion: khung hình không đổi/chuyển cảnh, giữ nguyên=${kept.size}"
+                )
+                return BlockDiffResult(
+                    retainedItems = kept,
+                    blocksNeedingTranslation = emptyList(),
+                    contentVersion = nextVersion
+                )
+            }
+            logger.info("ChangeDetection", "Diff OCR v$nextVersion: màn hình mới không có chữ, giữ=0")
+            return BlockDiffResult(
+                retainedItems = emptyList(),
+                blocksNeedingTranslation = emptyList(),
+                contentVersion = nextVersion
+            )
+        }
+
         val retained = mutableListOf<TranslationOverlayItem>()
         val toTranslate = mutableListOf<OcrBlock>()
         val seenNormalized = HashSet<String>()
+        val matchedItemIds = HashSet<String>()
 
         for (block in newBlocks) {
             val norm = normalizeText(block.text)
@@ -123,24 +199,49 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
                 continue
             }
 
+            val candidateKey = computeStableKey(block.text, block.boundingBox)
             val existingMatch = currentOverlayItems.firstOrNull { item ->
-                normalizeText(item.sourceText) == norm &&
-                    (computeIoU(item.boundingBox, block.boundingBox) > 0.20f ||
-                        abs(item.boundingBox.left - block.boundingBox.left) < 80)
+                if (matchedItemIds.contains(item.id)) return@firstOrNull false
+                val itemNorm = normalizeText(item.sourceText)
+                itemNorm == norm &&
+                    (computeIoU(item.boundingBox, block.boundingBox) > 0.15f ||
+                        abs(item.boundingBox.left - block.boundingBox.left) < 100 ||
+                        (item.stableKey.isNotEmpty() && item.stableKey == candidateKey))
             }
 
             if (existingMatch != null) {
+                matchedItemIds.add(existingMatch.id)
+                val stabilizedRect = if (isWithinJitterTolerance(existingMatch.boundingBox, block.boundingBox, 4)) {
+                    Rect(existingMatch.boundingBox)
+                } else {
+                    Rect(block.boundingBox)
+                }
                 retained.add(
                     existingMatch.copy(
-                        boundingBox = Rect(block.boundingBox),
+                        boundingBox = stabilizedRect,
                         readingOrder = block.readingOrder,
                         averageLineHeightPx = block.averageLineHeightPx,
                         sampledBgColor = block.estimatedBgColor ?: existingMatch.sampledBgColor,
-                        contentVersion = nextVersion
+                        contentVersion = nextVersion,
+                        stableKey = candidateKey,
+                        missedScanCount = 0
                     )
                 )
             } else {
                 toTranslate.add(block)
+            }
+        }
+
+        // If screen did NOT change significantly, keep unmatched items unless new OCR blocks directly replaced their region
+        if (!screenChangedSignificantly) {
+            for (item in currentOverlayItems) {
+                if (matchedItemIds.contains(item.id)) continue
+                val overwrittenByNewBlock = newBlocks.any { blk ->
+                    computeIoU(item.boundingBox, blk.boundingBox) > 0.55f
+                }
+                if (!overwrittenByNewBlock) {
+                    retained.add(item.copy(contentVersion = nextVersion))
+                }
             }
         }
 
@@ -188,6 +289,18 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
     companion object {
         fun normalizeText(input: String): String {
             return input.trim().replace(Regex("\\s+"), " ")
+        }
+
+        fun computeStableKey(text: String, boundingBox: Rect): String {
+            val norm = normalizeText(text)
+            return "${norm.hashCode()}_${boundingBox.left / 48}"
+        }
+
+        fun isWithinJitterTolerance(a: Rect, b: Rect, tolerancePx: Int): Boolean {
+            return abs(a.left - b.left) <= tolerancePx &&
+                abs(a.top - b.top) <= tolerancePx &&
+                abs(a.right - b.right) <= tolerancePx &&
+                abs(a.bottom - b.bottom) <= tolerancePx
         }
 
         fun computeIoU(a: Rect, b: Rect): Float {

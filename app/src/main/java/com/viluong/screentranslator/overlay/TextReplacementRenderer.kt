@@ -54,6 +54,7 @@ class TextReplacementRenderer(context: Context) : View(context) {
     private val padV = dpToPx(2f)
     private val cornerRadius = dpToPx(6f)
 
+    @Synchronized
     fun updateContent(
         newItems: List<TranslationOverlayItem>,
         newSettings: UserSettings,
@@ -61,10 +62,11 @@ class TextReplacementRenderer(context: Context) : View(context) {
         captureFrameWidth: Int = 0,
         captureFrameHeight: Int = 0
     ) {
-        val nextSig = computeSignature(newItems, newSettings, newSafeInsets, captureFrameWidth, captureFrameHeight)
+        val normalized = resolveNonOverlappingItems(newItems)
+        val nextSig = computeSignature(normalized, newSettings, newSafeInsets, captureFrameWidth, captureFrameHeight)
         if (nextSig == lastSignature) return
         lastSignature = nextSig
-        items = resolveNonOverlappingItems(newItems)
+        items = normalized
         settings = newSettings
         safeInsets = Rect(newSafeInsets)
         if (captureFrameWidth > 0 && captureFrameHeight > 0) {
@@ -74,6 +76,7 @@ class TextReplacementRenderer(context: Context) : View(context) {
         invalidate()
     }
 
+    @Synchronized
     fun clearAll() {
         if (items.isEmpty()) return
         items = emptyList()
@@ -274,7 +277,7 @@ class TextReplacementRenderer(context: Context) : View(context) {
         result = 31 * result + fh
         result = 31 * result + list.size
         for (item in list) {
-            result = 31 * result + item.id.hashCode()
+            result = 31 * result + (item.stableKey.ifEmpty { item.id }).hashCode()
             result = 31 * result + item.translatedText.hashCode()
             result = 31 * result + item.boundingBox.hashCode()
         }

@@ -55,7 +55,9 @@ data class TranslationOverlayItem(
     val averageLineHeightPx: Float = 32f,
     val sampledBgColor: Int? = null,
     val contentVersion: Long,
-    val isFromCache: Boolean = false
+    val isFromCache: Boolean = false,
+    val stableKey: String = "",
+    val missedScanCount: Int = 0
 )
 
 data class LanguagePackInfo(
