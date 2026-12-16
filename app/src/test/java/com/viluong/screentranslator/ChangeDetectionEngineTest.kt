@@ -12,6 +12,21 @@ import org.junit.Test
 
 class ChangeDetectionEngineTest {
 
+    private fun rect(left: Int, top: Int, right: Int, bottom: Int): Rect =
+        Rect().apply {
+            this.left = left
+            this.top = top
+            this.right = right
+            this.bottom = bottom
+        }
+
+    private fun assertRectEquals(expected: Rect, actual: Rect) {
+        assertEquals("left", expected.left, actual.left)
+        assertEquals("top", expected.top, actual.top)
+        assertEquals("right", expected.right, actual.right)
+        assertEquals("bottom", expected.bottom, actual.bottom)
+    }
+
     @Test
     fun diffOcrBlocks_retainsVisibleMatchesAndSchedulesOnlyNewBlocks() {
         val logger = DiagnosticLogger()
@@ -23,7 +38,7 @@ class ChangeDetectionEngineTest {
                 sourceText = "Hello world",
                 translatedText = "Xin chào thế giới",
                 sourceLanguage = "en",
-                boundingBox = Rect(100, 300, 400, 360),
+                boundingBox = rect(100, 300, 400, 360),
                 readingOrder = 0,
                 contentVersion = 1L
             )
@@ -33,7 +48,7 @@ class ChangeDetectionEngineTest {
             OcrBlock(
                 id = "new_1",
                 text = "Hello   world",
-                boundingBox = Rect(100, 260, 400, 320), // scrolled upward slightly
+                boundingBox = rect(100, 260, 400, 320), // scrolled upward slightly
                 lineCount = 1,
                 readingOrder = 0,
                 scriptHint = OcrScript.LATIN
@@ -41,7 +56,7 @@ class ChangeDetectionEngineTest {
             OcrBlock(
                 id = "new_2",
                 text = "New paragraph below",
-                boundingBox = Rect(100, 900, 500, 980),
+                boundingBox = rect(100, 900, 500, 980),
                 lineCount = 1,
                 readingOrder = 1,
                 scriptHint = OcrScript.LATIN
@@ -74,7 +89,7 @@ class ChangeDetectionEngineTest {
                 sourceText = "Breaking news",
                 translatedText = "Tin nóng",
                 sourceLanguage = "en",
-                boundingBox = Rect(80, 240, 480, 310),
+                boundingBox = rect(80, 240, 480, 310),
                 readingOrder = 0,
                 contentVersion = 1L
             )
@@ -104,7 +119,7 @@ class ChangeDetectionEngineTest {
                 sourceText = "Article header",
                 translatedText = "Tiêu đề bài viết",
                 sourceLanguage = "en",
-                boundingBox = Rect(100, 300, 500, 360),
+                boundingBox = rect(100, 300, 500, 360),
                 readingOrder = 0,
                 contentVersion = 1L
             ),
@@ -113,7 +128,7 @@ class ChangeDetectionEngineTest {
                 sourceText = "Subheading text",
                 translatedText = "Phụ đề",
                 sourceLanguage = "en",
-                boundingBox = Rect(100, 500, 420, 550),
+                boundingBox = rect(100, 500, 420, 550),
                 readingOrder = 1,
                 contentVersion = 1L
             )
@@ -124,7 +139,7 @@ class ChangeDetectionEngineTest {
             OcrBlock(
                 id = "scan_1",
                 text = "Article header",
-                boundingBox = Rect(102, 301, 501, 361),
+                boundingBox = rect(102, 301, 501, 361),
                 lineCount = 1,
                 readingOrder = 0,
                 scriptHint = OcrScript.LATIN
@@ -140,23 +155,29 @@ class ChangeDetectionEngineTest {
 
         assertEquals(2, diff.retainedItems.size)
         // Jitter <= 4px should keep exact original box coordinates (no flicker)
-        val retainedHeader = diff.retainedItems.first { it.id == "block_1" }
-        assertEquals(Rect(100, 300, 500, 360), retainedHeader.boundingBox)
+        val retainedHeader = diff.retainedItems.first {
+            it.translatedText == "Tiêu đề bài viết" || it.sourceText == "Article header"
+        }
+        assertRectEquals(rect(100, 300, 500, 360), retainedHeader.boundingBox)
         assertTrue(diff.blocksNeedingTranslation.isEmpty())
     }
 
     @Test
     fun computeStableKey_isInvariantAcrossVerticalScroll() {
-        val k1 = ChangeDetectionEngine.computeStableKey("Hello   World", Rect(100, 300, 400, 360))
-        val k2 = ChangeDetectionEngine.computeStableKey("Hello World", Rect(104, 880, 404, 940))
+        val k1 = ChangeDetectionEngine.computeStableKey("Hello   World", rect(100, 300, 400, 360))
+        val k2 = ChangeDetectionEngine.computeStableKey("Hello World", rect(104, 880, 404, 940))
         assertEquals(k1, k2)
     }
 
     @Test
     fun computeIoU_returnsZeroForNonOverlappingRects() {
-        val a = Rect(0, 0, 100, 100)
-        val b = Rect(200, 200, 300, 300)
-        assertEquals(0f, ChangeDetectionEngine.computeIoU(a, b))
-        assertTrue(ChangeDetectionEngine.computeIoU(Rect(0, 0, 100, 100), Rect(0, 0, 100, 100)) == 1f)
+        val a = rect(0, 0, 100, 100)
+        val b = rect(200, 200, 300, 300)
+        assertEquals(0f, ChangeDetectionEngine.computeIoU(a, b), 0.001f)
+        assertEquals(
+            1f,
+            ChangeDetectionEngine.computeIoU(rect(0, 0, 100, 100), rect(0, 0, 100, 100)),
+            0.001f
+        )
     }
 }
