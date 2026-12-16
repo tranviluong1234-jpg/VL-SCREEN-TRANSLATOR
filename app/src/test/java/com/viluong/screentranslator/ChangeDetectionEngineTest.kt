@@ -9,16 +9,16 @@ import com.viluong.screentranslator.ocr.ChangeDetectionEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ChangeDetectionEngineTest {
 
     private fun rect(left: Int, top: Int, right: Int, bottom: Int): Rect =
-        Rect().apply {
-            this.left = left
-            this.top = top
-            this.right = right
-            this.bottom = bottom
-        }
+        Rect(left, top, right, bottom)
 
     private fun assertRectEquals(expected: Rect, actual: Rect) {
         assertEquals("left", expected.left, actual.left)
