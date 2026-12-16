@@ -33,6 +33,7 @@ data class OcrBlock(
     val lineCount: Int,
     val readingOrder: Int,
     val scriptHint: OcrScript,
+    val averageLineHeightPx: Float = 32f,
     val estimatedBgColor: Int? = null
 )
 
@@ -51,6 +52,7 @@ data class TranslationOverlayItem(
     val sourceLanguage: String,
     val boundingBox: Rect,
     val readingOrder: Int,
+    val averageLineHeightPx: Float = 32f,
     val sampledBgColor: Int? = null,
     val contentVersion: Long,
     val isFromCache: Boolean = false
@@ -84,14 +86,15 @@ data class UserSettings(
     val targetLanguage: String = "vi",
     val ttsEnabled: Boolean = false,
     val ttsSpeechRate: Float = 1.0f,
+    val autoFitFontSize: Boolean = true,
     val overlayTextSizeSp: Float = 14f,
-    val overlayBgColorArgb: Int = 0xFF0F172A.toInt(),
-    val overlayBgAlpha: Float = 0.86f,
-    val overlayTextColorArgb: Int = 0xFFF8FAFC.toInt(),
+    val overlayBgColorArgb: Int = 0xFFF8FAFF.toInt(),
+    val overlayBgAlpha: Float = 0.88f,
+    val overlayTextColorArgb: Int = 0xFF1E1B4B.toInt(),
     val overlayStyle: OverlayDisplayStyle = OverlayDisplayStyle.MODE_A_LIQUID_GLASS,
     val preferredOcrScript: OcrScript = OcrScript.AUTO,
     val motionDetectIntervalMs: Long = 180L,
-    val scrollSettleDelayMs: Long = 320L,
+    val scrollSettleDelayMs: Long = 300L,
     val maxConcurrentOcr: Int = 1,
     val batterySaverMode: Boolean = false
 )

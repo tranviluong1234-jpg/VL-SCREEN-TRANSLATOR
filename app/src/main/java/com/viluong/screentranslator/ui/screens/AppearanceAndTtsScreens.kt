@@ -48,35 +48,54 @@ fun DisplaySettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Cài đặt kiểu hiển thị & Smart Scroll", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Cài đặt kiểu hiển thị & Smart Scroll", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Kiểu hiển thị Chế độ A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Kiểu hiển thị Chế độ A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 OverlayDisplayStyle.entries.forEach { style ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         RadioButton(
                             selected = settings.overlayStyle == style,
                             onClick = { onUpdateSettings { it.copy(overlayStyle = style) } }
                         )
-                        Text(style.displayName, style = MaterialTheme.typography.bodyMedium)
+                        Text(style.displayName, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF0F172A))
                     }
+                }
+            }
+        }
+
+        LiquidGlassCard(highlighted = true) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Tự động nhận diện cỡ chữ gốc (Thông minh)", fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
+                        Text("Đo chiều cao từng dòng chữ gốc để đặt bản dịch khớp đúng kích thước và vị trí.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+                    }
+                    Switch(
+                        checked = settings.autoFitFontSize,
+                        onCheckedChange = { enabled -> onUpdateSettings { it.copy(autoFitFontSize = enabled) } }
+                    )
                 }
             }
         }
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Thông số phát hiện cuộn (Smart Scroll)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Thông số phát hiện cuộn (Smart Scroll)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
 
-                Text("Chu kỳ phát hiện thay đổi khi vuốt: ${settings.motionDetectIntervalMs} ms (150–250 ms)")
+                Text("Chu kỳ phát hiện thay đổi khi vuốt: ${settings.motionDetectIntervalMs} ms (150–250 ms)", color = Color(0xFF0F172A))
                 Slider(
                     value = settings.motionDetectIntervalMs.toFloat(),
                     onValueChange = { v -> onUpdateSettings { it.copy(motionDetectIntervalMs = v.roundToInt().toLong()) } },
                     valueRange = 150f..250f
                 )
 
-                Text("Độ trễ ổn định sau khi ngừng cuộn: ${settings.scrollSettleDelayMs} ms (250–400 ms)")
+                Text("Độ trễ ổn định sau khi ngừng cuộn: ${settings.scrollSettleDelayMs} ms (250–400 ms)", color = Color(0xFF0F172A))
                 Slider(
                     value = settings.scrollSettleDelayMs.toFloat(),
                     onValueChange = { v -> onUpdateSettings { it.copy(scrollSettleDelayMs = v.roundToInt().toLong()) } },
@@ -89,8 +108,8 @@ fun DisplaySettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Chế độ tiết kiệm pin", fontWeight = FontWeight.Medium)
-                        Text("Giảm tần suất quét khung hình và giữ tối đa 1 tác vụ OCR", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                        Text("Chế độ tiết kiệm pin", fontWeight = FontWeight.Medium, color = Color(0xFF1E1B4B))
+                        Text("Giảm tần suất quét khung hình và giữ tối đa 1 tác vụ OCR", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
                     }
                     Switch(
                         checked = settings.batterySaverMode,
@@ -116,18 +135,39 @@ fun TextSizeSettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Cài đặt kích thước chữ Overlay", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Cỡ chữ thông minh & kích thước Overlay", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
+
+        LiquidGlassCard(highlighted = true) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Tự động khớp kích thước chữ gốc", fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
+                    Text("Khuyến nghị bật để tiêu đề lớn hiển thị lớn và chữ nhỏ hiển thị vừa khít.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+                }
+                Switch(
+                    checked = settings.autoFitFontSize,
+                    onCheckedChange = { enabled -> onUpdateSettings { it.copy(autoFitFontSize = enabled) } }
+                )
+            }
+        }
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Kích thước chữ mục tiêu: ${settings.overlayTextSizeSp.roundToInt()} sp")
+                Text(
+                    if (settings.autoFitFontSize) "Cỡ chữ dự phòng thủ công (đang ưu tiên tự động): ${settings.overlayTextSizeSp.roundToInt()} sp"
+                    else "Kích thước chữ cố định: ${settings.overlayTextSizeSp.roundToInt()} sp",
+                    color = Color(0xFF1E1B4B)
+                )
                 Slider(
                     value = settings.overlayTextSizeSp,
                     onValueChange = { v -> onUpdateSettings { it.copy(overlayTextSizeSp = v) } },
                     valueRange = 10f..24f
                 )
 
-                Text("Xem trước bản dịch Liquid Glass đè trên chữ gốc:", style = MaterialTheme.typography.labelMedium, color = Color(0xFFCBD5E1))
+                Text("Xem trước bản dịch Kính lỏng (Lam Tím - Trắng):", style = MaterialTheme.typography.labelMedium, color = Color(0xFF475569))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -136,15 +176,15 @@ fun TextSizeSettingsScreen(
                             Brush.linearGradient(
                                 listOf(
                                     Color(settings.overlayBgColorArgb).copy(alpha = settings.overlayBgAlpha),
-                                    Color(0xFF1E293B).copy(alpha = (settings.overlayBgAlpha - 0.1f).coerceAtLeast(0.4f))
+                                    Color(0xFFE0E7FF).copy(alpha = settings.overlayBgAlpha)
                                 )
                             )
                         )
-                        .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color(0x996366F1), RoundedCornerShape(14.dp))
                         .padding(14.dp)
                 ) {
                     Text(
-                        text = "Đây là bản dịch Tiếng Việt mẫu hiển thị trực tiếp ở đúng vị trí chữ gốc khi bạn cuộn màn hình.",
+                        text = "Đây là bản dịch Tiếng Việt mẫu đặt đè chính xác lên vị trí chữ gốc.",
                         color = Color(settings.overlayTextColorArgb),
                         fontSize = settings.overlayTextSizeSp.sp
                     )
@@ -160,11 +200,11 @@ fun OverlayBackgroundSettingsScreen(
     onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit
 ) {
     val palette = listOf(
-        0xFF0F172A.toInt() to 0xFFF8FAFC.toInt(),
-        0xFF082F49.toInt() to 0xFFE0F2FE.toInt(),
+        0xFFF8FAFF.toInt() to 0xFF1E1B4B.toInt(),
+        0xFFEEF2FF.toInt() to 0xFF1E1B4B.toInt(),
         0xFFFFFFFF.toInt() to 0xFF0F172A.toInt(),
-        0xFFF1F5F9.toInt() to 0xFF1E293B.toInt(),
-        0xFF1E1B4B.toInt() to 0xFFF8FAFC.toInt()
+        0xFF312E81.toInt() to 0xFFF8FAFC.toInt(),
+        0xFF0F172A.toInt() to 0xFFF8FAFC.toInt()
     )
 
     Column(
@@ -174,11 +214,11 @@ fun OverlayBackgroundSettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Cài đặt nền Overlay", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Cài đặt nền Overlay", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Chọn sắc độ thủy tinh & chữ mặc định", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Chọn sắc độ nền kính & màu chữ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     palette.forEach { (bg, fg) ->
                         val selected = settings.overlayBgColorArgb == bg
@@ -189,7 +229,7 @@ fun OverlayBackgroundSettingsScreen(
                                 .background(Color(bg))
                                 .border(
                                     width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) Color(0xFF38BDF8) else Color(0x55FFFFFF),
+                                    color = if (selected) Color(0xFF4F46E5) else Color(0x80A5B4FC),
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
@@ -201,7 +241,7 @@ fun OverlayBackgroundSettingsScreen(
                     }
                 }
 
-                Text("Độ che phủ nền thủy tinh: ${(settings.overlayBgAlpha * 100).roundToInt()}%")
+                Text("Độ che phủ nền: ${(settings.overlayBgAlpha * 100).roundToInt()}%", color = Color(0xFF1E1B4B))
                 Slider(
                     value = settings.overlayBgAlpha,
                     onValueChange = { alpha -> onUpdateSettings { it.copy(overlayBgAlpha = alpha) } },
@@ -213,11 +253,11 @@ fun OverlayBackgroundSettingsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(settings.overlayBgColorArgb).copy(alpha = settings.overlayBgAlpha))
-                        .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color(0x996366F1), RoundedCornerShape(14.dp))
                         .padding(14.dp)
                 ) {
                     Text(
-                        text = "Xem trước độ tương phản lớp phủ thủy tinh Liquid Glass Chế độ A.",
+                        text = "Xem trước độ rõ nét của bản dịch trên lớp phủ Chế độ A.",
                         color = Color(settings.overlayTextColorArgb),
                         fontSize = settings.overlayTextSizeSp.sp
                     )
@@ -242,7 +282,7 @@ fun TtsSettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Giọng đọc Tiếng Việt (TTS)", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Giọng đọc Tiếng Việt (TTS)", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -252,8 +292,8 @@ fun TtsSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Bật tự động đọc bản dịch mới", fontWeight = FontWeight.SemiBold)
-                        Text("Đọc theo thứ tự từ trên xuống, không đọc lặp.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                        Text("Bật tự động đọc bản dịch mới", fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
+                        Text("Đọc theo thứ tự từ trên xuống, không đọc lặp.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
                     }
                     Switch(
                         checked = settings.ttsEnabled,
@@ -261,7 +301,7 @@ fun TtsSettingsScreen(
                     )
                 }
 
-                Text("Tốc độ đọc: ${String.format("%.1fx", settings.ttsSpeechRate)}")
+                Text("Tốc độ đọc: ${String.format("%.1fx", settings.ttsSpeechRate)}", color = Color(0xFF1E1B4B))
                 Slider(
                     value = settings.ttsSpeechRate,
                     onValueChange = { rate -> onUpdateSettings { it.copy(ttsSpeechRate = rate) } },
@@ -271,7 +311,7 @@ fun TtsSettingsScreen(
                 Text(
                     text = ttsState.statusMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (ttsState.vietnameseAvailable) Color(0xFF34D399) else Color(0xFFFB7185)
+                    color = if (ttsState.vietnameseAvailable) Color(0xFF059669) else Color(0xFFE11D48)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

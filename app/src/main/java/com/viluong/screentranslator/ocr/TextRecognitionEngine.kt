@@ -111,21 +111,43 @@ class TextRecognitionEngine(private val logger: DiagnosticLogger) {
         return try {
             val result: Text = recognizer.process(image).await()
             val blocks = result.textBlocks.mapIndexedNotNull { idx, block ->
-                val box = block.boundingBox ?: return@mapIndexedNotNull null
-                val joinedLines = block.lines
-                    .sortedBy { it.boundingBox?.top ?: 0 }
+                val sortedLines = block.lines.sortedBy { it.boundingBox?.top ?: 0 }
+                val lineHeights = sortedLines.mapNotNull { it.boundingBox?.height()?.takeIf { h -> h > 4 } }
+                val tightRect = Rect()
+                var hasLineRect = false
+                for (line in sortedLines) {
+                    val lb = line.boundingBox ?: continue
+                    if (!hasLineRect) {
+                        tightRect.set(lb)
+                        hasLineRect = true
+                    } else {
+                        tightRect.union(lb)
+                    }
+                }
+                val box = if (hasLineRect) tightRect else (block.boundingBox ?: return@mapIndexedNotNull null)
+
+                val joinedLines = sortedLines
                     .joinToString("\n") { it.text.trim() }
                     .trim()
                 if (joinedLines.isEmpty() || box.width() < 12 || box.height() < 10) {
                     return@mapIndexedNotNull null
                 }
+
+                val medianLineHeight = if (lineHeights.isNotEmpty()) {
+                    val sortedH = lineHeights.sorted()
+                    sortedH[sortedH.size / 2].toFloat()
+                } else {
+                    (box.height().toFloat() / max(1, sortedLines.size))
+                }
+
                 OcrBlock(
                     id = "${script.name}_${idx}_${box.left}_${box.top}",
                     text = joinedLines,
                     boundingBox = Rect(box),
-                    lineCount = max(1, block.lines.size),
+                    lineCount = max(1, sortedLines.size),
                     readingOrder = idx,
-                    scriptHint = script
+                    scriptHint = script,
+                    averageLineHeightPx = medianLineHeight
                 )
             }
             sortByReadingOrder(blocks)

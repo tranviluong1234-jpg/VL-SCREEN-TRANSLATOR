@@ -3,9 +3,11 @@ package com.viluong.screentranslator.overlay
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -21,17 +23,21 @@ import kotlin.math.min
 /**
  * Module 14: TextReplacementRenderer
  * Renders Mode A replacement blocks onto a non-touchable transparent WindowManager surface.
- * - Covers source text region with adaptive sampled or neutral solid background.
- * - Auto-scales Vietnamese font size and wraps multi-line text using StaticLayout.
- * - Clamps within safe screen insets (avoiding status bar and navigation bar).
- * - Deduplicates overlapping rectangles and avoids unnecessary redraws to prevent flicker.
+ * - Maps capture frame coordinates directly to view coordinates using getLocationOnScreen() + scale,
+ *   eliminating status-bar or cutout vertical misalignment.
+ * - Smart Auto Font-Size Detection: measures each original OCR block's median line height
+ *   and fits the Vietnamese translation directly over the exact source text bounds.
  */
 class TextReplacementRenderer(context: Context) : View(context) {
 
     private var items: List<TranslationOverlayItem> = emptyList()
     private var settings: UserSettings = UserSettings()
     private var safeInsets: Rect = Rect(0, 0, 0, 0)
+    private var frameWidth: Int = 0
+    private var frameHeight: Int = 0
     private var lastSignature: Int = 0
+
+    private val viewScreenLoc = IntArray(2)
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -44,22 +50,27 @@ class TextReplacementRenderer(context: Context) : View(context) {
 
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
-    private val padH = dpToPx(6f)
-    private val padV = dpToPx(4f)
+    private val padH = dpToPx(3f)
+    private val padV = dpToPx(2f)
     private val cornerRadius = dpToPx(6f)
-    private val minWidthPx = dpToPx(48f).toInt()
 
     fun updateContent(
         newItems: List<TranslationOverlayItem>,
         newSettings: UserSettings,
-        newSafeInsets: Rect
+        newSafeInsets: Rect,
+        captureFrameWidth: Int = 0,
+        captureFrameHeight: Int = 0
     ) {
-        val nextSig = computeSignature(newItems, newSettings, newSafeInsets)
+        val nextSig = computeSignature(newItems, newSettings, newSafeInsets, captureFrameWidth, captureFrameHeight)
         if (nextSig == lastSignature) return
         lastSignature = nextSig
         items = resolveNonOverlappingItems(newItems)
         settings = newSettings
         safeInsets = Rect(newSafeInsets)
+        if (captureFrameWidth > 0 && captureFrameHeight > 0) {
+            frameWidth = captureFrameWidth
+            frameHeight = captureFrameHeight
+        }
         invalidate()
     }
 
@@ -74,75 +85,98 @@ class TextReplacementRenderer(context: Context) : View(context) {
         super.onDraw(canvas)
         if (items.isEmpty() || width <= 0 || height <= 0) return
 
-        val safeLeft = safeInsets.left + dpToPx(4f).toInt()
-        val safeTop = safeInsets.top + dpToPx(4f).toInt()
-        val safeRight = (width - safeInsets.right - dpToPx(4f).toInt()).coerceAtLeast(safeLeft + minWidthPx)
-        val safeBottom = (height - safeInsets.bottom - dpToPx(4f).toInt()).coerceAtLeast(safeTop + 40)
+        getLocationOnScreen(viewScreenLoc)
+        val originX = viewScreenLoc[0].toFloat()
+        val originY = viewScreenLoc[1].toFloat()
+
+        val scaleX = if (frameWidth > 0) width.toFloat() / frameWidth.toFloat() else 1f
+        val scaleY = if (frameHeight > 0) height.toFloat() / frameHeight.toFloat() else 1f
+
+        val safeLeft = 0f
+        val safeTop = 0f
+        val safeRight = width.toFloat()
+        val safeBottom = height.toFloat()
 
         for (item in items) {
-            drawItem(canvas, item, safeLeft, safeTop, safeRight, safeBottom)
+            drawItem(canvas, item, originX, originY, scaleX, scaleY, safeLeft, safeTop, safeRight, safeBottom)
         }
     }
 
     private fun drawItem(
         canvas: Canvas,
         item: TranslationOverlayItem,
-        safeLeft: Int,
-        safeTop: Int,
-        safeRight: Int,
-        safeBottom: Int
+        originX: Float,
+        originY: Float,
+        scaleX: Float,
+        scaleY: Float,
+        safeLeft: Float,
+        safeTop: Float,
+        safeRight: Float,
+        safeBottom: Float
     ) {
-        val srcBox = item.boundingBox
-        val maxAvailableWidth = (safeRight - safeLeft).coerceAtLeast(minWidthPx)
-        val targetWidth = max(srcBox.width() + (padH * 2).toInt(), minWidthPx)
-            .coerceAtMost(maxAvailableWidth)
+        val src = item.boundingBox
+        val mappedLeft = src.left * scaleX - originX
+        val mappedTop = src.top * scaleY - originY
+        val mappedWidth = max(24f, src.width() * scaleX)
+        val mappedHeight = max(18f, src.height() * scaleY)
+
+        val maxAvailableWidth = (safeRight - safeLeft).coerceAtLeast(24f)
+        val boxTargetWidth = min(maxAvailableWidth, mappedWidth + padH * 2f)
+        val contentWidth = (boxTargetWidth - padH * 2f).toInt().coerceAtLeast(16)
 
         val baseTextColor = resolveTextColor(item)
         val baseBgColor = resolveBackgroundColor(item)
 
-        val contentWidth = (targetWidth - (padH * 2).toInt()).coerceAtLeast(24)
+        val initialTextSizePx = if (settings.autoFitFontSize) {
+            // Smart Auto Font-Size Detection: match the real scanned source text line height
+            val scaledLineH = (item.averageLineHeightPx * scaleY).coerceAtLeast(12f)
+            (scaledLineH * 0.78f).coerceIn(spToPx(9f), spToPx(34f))
+        } else {
+            spToPx(settings.overlayTextSizeSp)
+        }
+
+        val maxAllowedHeight = max(mappedHeight, mappedHeight * 1.25f)
         val layout = buildAutoFittedLayout(
             text = item.translatedText,
             availableWidth = contentWidth,
-            maxBoxHeight = max(srcBox.height() * 2, dpToPx(96f).toInt()),
-            baseSp = settings.overlayTextSizeSp,
+            maxBoxHeightPx = maxAllowedHeight.toInt(),
+            initialSizePx = initialTextSizePx,
             textColor = baseTextColor
         )
 
-        val boxWidth = max(targetWidth.toFloat(), layout.width + padH * 2)
-            .coerceAtMost(maxAvailableWidth.toFloat())
-        val boxHeight = max(srcBox.height().toFloat(), layout.height + padV * 2)
+        val finalWidth = max(boxTargetWidth, layout.width + padH * 2f).coerceAtMost(maxAvailableWidth)
+        val finalHeight = max(mappedHeight, layout.height + padV * 2f)
 
-        val left = srcBox.left.toFloat()
-            .coerceIn(safeLeft.toFloat(), (safeRight - boxWidth).coerceAtLeast(safeLeft.toFloat()))
-        val top = srcBox.top.toFloat()
-            .coerceIn(safeTop.toFloat(), (safeBottom - boxHeight).coerceAtLeast(safeTop.toFloat()))
+        val left = (mappedLeft - padH).coerceIn(safeLeft, (safeRight - finalWidth).coerceAtLeast(safeLeft))
+        val top = (mappedTop - padV).coerceIn(safeTop, (safeBottom - finalHeight).coerceAtLeast(safeTop))
+        val right = min(safeRight, left + finalWidth)
+        val bottom = min(safeBottom, top + finalHeight)
 
-        val rectF = RectF(left, top, left + boxWidth, min(safeBottom.toFloat(), top + boxHeight))
+        val rectF = RectF(left, top, right, bottom)
 
-        bgPaint.color = baseBgColor
         if (settings.overlayStyle == OverlayDisplayStyle.MODE_A_LIQUID_GLASS) {
-            val topColor = ColorUtils.blendARGB(baseBgColor, Color.WHITE, 0.16f)
-            val bottomColor = ColorUtils.blendARGB(baseBgColor, Color.parseColor("#0284C7"), 0.18f)
-            bgPaint.shader = android.graphics.LinearGradient(
+            val topColor = ColorUtils.blendARGB(baseBgColor, Color.parseColor("#FFFFFF"), 0.28f)
+            val bottomColor = ColorUtils.blendARGB(baseBgColor, Color.parseColor("#E0E7FF"), 0.22f)
+            bgPaint.shader = LinearGradient(
                 rectF.left,
                 rectF.top,
                 rectF.right,
                 rectF.bottom,
                 topColor,
                 bottomColor,
-                android.graphics.Shader.TileMode.CLAMP
+                Shader.TileMode.CLAMP
             )
-            canvas.drawRoundRect(rectF, dpToPx(10f), dpToPx(10f), bgPaint)
+            canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, bgPaint)
             bgPaint.shader = null
 
-            borderPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 115)
-            canvas.drawRoundRect(rectF, dpToPx(10f), dpToPx(10f), borderPaint)
+            borderPaint.color = ColorUtils.setAlphaComponent(Color.parseColor("#6366F1"), 95)
+            canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, borderPaint)
         } else {
             bgPaint.shader = null
+            bgPaint.color = baseBgColor
             canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, bgPaint)
 
-            borderPaint.color = ColorUtils.setAlphaComponent(baseTextColor, 38)
+            borderPaint.color = ColorUtils.setAlphaComponent(baseTextColor, 36)
             canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, borderPaint)
         }
 
@@ -170,7 +204,7 @@ class TextReplacementRenderer(context: Context) : View(context) {
             item.sampledBgColor != null
         ) {
             val luminance = ColorUtils.calculateLuminance(item.sampledBgColor)
-            if (luminance > 0.45) Color.parseColor("#0F172A") else Color.parseColor("#F8FAFC")
+            if (luminance > 0.42) Color.parseColor("#1E1B4B") else Color.parseColor("#F8FAFC")
         } else {
             settings.overlayTextColorArgb
         }
@@ -179,26 +213,26 @@ class TextReplacementRenderer(context: Context) : View(context) {
     private fun buildAutoFittedLayout(
         text: String,
         availableWidth: Int,
-        maxBoxHeight: Int,
-        baseSp: Float,
+        maxBoxHeightPx: Int,
+        initialSizePx: Float,
         textColor: Int
     ): StaticLayout {
-        var currentSp = baseSp.coerceIn(10f, 22f)
-        val minSp = 9.5f
+        var currentPx = initialSizePx.coerceIn(spToPx(8.5f), spToPx(34f))
+        val minPx = spToPx(8.5f)
         textPaint.color = textColor
 
         while (true) {
-            textPaint.textSize = spToPx(currentSp)
+            textPaint.textSize = currentPx
             val layout = StaticLayout.Builder
                 .obtain(text, 0, text.length, textPaint, availableWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(0f, 1.08f)
+                .setLineSpacing(0f, 1.02f)
                 .setIncludePad(false)
                 .build()
-            if (layout.height <= maxBoxHeight || currentSp <= minSp) {
+            if (layout.height <= maxBoxHeightPx || currentPx <= minPx) {
                 return layout
             }
-            currentSp -= 1.2f
+            currentPx -= spToPx(1.0f)
         }
     }
 
@@ -230,10 +264,14 @@ class TextReplacementRenderer(context: Context) : View(context) {
     private fun computeSignature(
         list: List<TranslationOverlayItem>,
         s: UserSettings,
-        insets: Rect
+        insets: Rect,
+        fw: Int,
+        fh: Int
     ): Int {
         var result = s.hashCode()
         result = 31 * result + insets.hashCode()
+        result = 31 * result + fw
+        result = 31 * result + fh
         result = 31 * result + list.size
         for (item in list) {
             result = 31 * result + item.id.hashCode()

@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Atmospheric Liquid Glass Canvas:
- * Deep obsidian-indigo sky with refracted cyan/emerald/violet liquid light orbs
- * behind translucent glass panels.
+ * White & Blue-Violet Liquid Glass Backdrop:
+ * Crisp luminous white canvas infused with soft azure-indigo and violet-lavender
+ * light orbs behind translucent frosted white glass cards.
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -44,30 +44,30 @@ fun LiquidGlassBackdrop(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF060B18),
-                        Color(0xFF0B162C),
-                        Color(0xFF071122)
+                        Color(0xFFFFFFFF),
+                        Color(0xFFF3F6FF),
+                        Color(0xFFEEF2FF)
                     )
                 )
             )
     ) {
         val orbModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Modifier.blur(90.dp)
+            Modifier.blur(95.dp)
         } else {
             Modifier
         }
 
-        // Top-left cyan liquid orb
+        // Top-left azure-indigo liquid glow
         Box(
             modifier = Modifier
-                .offset(x = (-60).dp, y = (-40).dp)
-                .size(280.dp)
+                .offset(x = (-70).dp, y = (-50).dp)
+                .size(290.dp)
                 .then(orbModifier)
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x6638BDF8),
-                            Color(0x180284C7),
+                            Color(0x4D60A5FA),
+                            Color(0x1F6366F1),
                             Color.Transparent
                         )
                     ),
@@ -75,17 +75,17 @@ fun LiquidGlassBackdrop(
                 )
         )
 
-        // Mid-right violet-teal refraction orb
+        // Mid-right violet-lavender liquid orb
         Box(
             modifier = Modifier
-                .offset(x = 180.dp, y = 260.dp)
-                .size(300.dp)
+                .offset(x = 180.dp, y = 240.dp)
+                .size(310.dp)
                 .then(orbModifier)
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x4D818CF8),
-                            Color(0x1A34D399),
+                            Color(0x478B5CF6),
+                            Color(0x1A6366F1),
                             Color.Transparent
                         )
                     ),
@@ -93,17 +93,17 @@ fun LiquidGlassBackdrop(
                 )
         )
 
-        // Bottom-left emerald orb
+        // Bottom-left soft blue-cyan refraction orb
         Box(
             modifier = Modifier
-                .offset(x = (-40).dp, y = 580.dp)
-                .size(260.dp)
+                .offset(x = (-40).dp, y = 560.dp)
+                .size(270.dp)
                 .then(orbModifier)
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x4010B981),
-                            Color(0x1406B6D4),
+                            Color(0x4038BDF8),
+                            Color(0x146366F1),
                             Color.Transparent
                         )
                     ),
@@ -116,8 +116,9 @@ fun LiquidGlassBackdrop(
 }
 
 /**
- * Translucent Liquid Glass Card with multi-stop glass fill,
- * specular top-left border highlight, and soft inner top sheen.
+ * White & Blue-Violet Translucent Liquid Glass Card:
+ * Frosted crystal white surface with soft indigo-violet tint,
+ * luminous white top specular rim, and subtle refraction border.
  */
 @Composable
 fun LiquidGlassCard(
@@ -131,15 +132,15 @@ fun LiquidGlassCard(
     val glassFill = Brush.linearGradient(
         colors = if (highlighted) {
             listOf(
-                Color(0x3D38BDF8),
-                Color(0x1EFFFFFF),
-                Color(0x140F172A)
+                Color(0xEBFFFFFF),
+                Color(0xCCE0E7FF),
+                Color(0xB8EDE9FE)
             )
         } else {
             listOf(
-                Color(0x28FFFFFF),
-                Color(0x14FFFFFF),
-                Color(0x1A0F172A)
+                Color(0xE6FFFFFF),
+                Color(0xBFF5F7FF),
+                Color(0xB2EEF2FF)
             )
         },
         start = Offset(0f, 0f),
@@ -149,15 +150,15 @@ fun LiquidGlassCard(
     val glassRim = Brush.linearGradient(
         colors = if (highlighted) {
             listOf(
-                Color(0x99BAE6FD),
-                Color(0x4D38BDF8),
-                Color(0x22FFFFFF)
+                Color(0xFFFFFFFF),
+                Color(0x996366F1),
+                Color(0x668B5CF6)
             )
         } else {
             listOf(
-                Color(0x73FFFFFF),
-                Color(0x26FFFFFF),
-                Color(0x1438BDF8)
+                Color(0xFFFFFFFF),
+                Color(0x80A5B4FC),
+                Color(0x4D818CF8)
             )
         },
         start = Offset(0f, 0f),
@@ -171,18 +172,17 @@ fun LiquidGlassCard(
             .background(glassFill, shape)
             .border(BorderStroke(1.dp, glassRim), shape)
             .drawBehind {
-                // Subtle top specular highlight band simulating curved liquid glass refraction
                 drawLine(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color(0x55FFFFFF),
+                            Color(0xCCFFFFFF),
                             Color.Transparent
                         )
                     ),
                     start = Offset(cornerRadius.toPx(), 1.dp.toPx()),
                     end = Offset(size.width - cornerRadius.toPx(), 1.dp.toPx()),
-                    strokeWidth = 1.5.dp.toPx()
+                    strokeWidth = 2.dp.toPx()
                 )
             },
         color = Color.Transparent,

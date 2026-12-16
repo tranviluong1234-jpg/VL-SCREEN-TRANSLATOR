@@ -11,55 +11,60 @@ import java.nio.ByteBuffer
 
 /**
  * Module 6: ScreenFrameProcessor
- * Converts ImageReader frames into pooled ARGB_8888 Bitmaps without holding old frame references,
- * masks out the app's own overlay & floating panel windows to eliminate OCR feedback loops,
- * and samples surrounding neutral background colors for Mode A overlay cards.
+ * Converts ImageReader frames into ARGB_8888 Bitmaps safely across all GPU row strides
+ * (handling Honor/Qualcomm/MediaTek planes where the final row omits trailing stride padding).
+ * Only masks the interactive FloatingControlPanel bounds; translated text overlays use FLAG_SECURE
+ * so they are never masked over new underlying text during scrolling.
  */
 class ScreenFrameProcessor(private val logger: DiagnosticLogger) {
 
     @Volatile
-    private var reusableBitmap: Bitmap? = null
-
-    @Volatile
-    private var exclusionRects: List<Rect> = emptyList()
+    private var panelExclusionRect: Rect? = null
 
     private val maskPaint = Paint().apply {
-        color = Color.BLACK
+        color = Color.WHITE
         style = Paint.Style.FILL
     }
 
-    fun updateOverlayExclusionRects(rects: List<Rect>) {
-        exclusionRects = rects.map { Rect(it) }
+    fun updateControlPanelBounds(rect: Rect?) {
+        panelExclusionRect = rect?.let { Rect(it) }
     }
 
-    /**
-     * Extracts the latest ImageReader plane into a pooled Bitmap.
-     * Caller receives ownership of a compact working copy or null if frame skipped.
-     * Never keeps stale Bitmaps in memory across stops.
-     */
-    @Synchronized
     fun processImageToBitmap(image: Image, targetWidth: Int, targetHeight: Int): Bitmap? {
         return try {
             val plane = image.planes.firstOrNull() ?: return null
             val buffer: ByteBuffer = plane.buffer
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * targetWidth
-            val paddedWidth = targetWidth + rowPadding / pixelStride
+            val rowBytes = targetWidth * pixelStride
 
-            val scratch = ensureScratchBitmap(paddedWidth, targetHeight)
             buffer.rewind()
-            scratch.copyPixelsFromBuffer(buffer)
+            val outBitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
 
-            val cropped = Bitmap.createBitmap(scratch, 0, 0, targetWidth, targetHeight)
-            val rects = exclusionRects
-            if (rects.isNotEmpty()) {
-                val canvas = Canvas(cropped)
-                for (rect in rects) {
-                    canvas.drawRect(rect, maskPaint)
+            if (rowStride == rowBytes && buffer.remaining() >= rowBytes * targetHeight) {
+                outBitmap.copyPixelsFromBuffer(buffer)
+            } else {
+                // Safe row-by-row copy: avoids BufferUnderflow/RuntimeException when final row omits padding
+                val tightBuffer = ByteBuffer.allocateDirect(rowBytes * targetHeight)
+                val rowScratch = ByteArray(rowBytes)
+                val step = rowStride.coerceAtLeast(rowBytes)
+                for (row in 0 until targetHeight) {
+                    val rowOffset = row * step
+                    if (rowOffset + rowBytes > buffer.limit()) break
+                    buffer.position(rowOffset)
+                    buffer.get(rowScratch, 0, rowBytes)
+                    tightBuffer.put(rowScratch, 0, rowBytes)
                 }
+                tightBuffer.rewind()
+                outBitmap.copyPixelsFromBuffer(tightBuffer)
             }
-            cropped
+
+            val panelRect = panelExclusionRect
+            if (panelRect != null && !panelRect.isEmpty) {
+                val canvas = Canvas(outBitmap)
+                canvas.drawRect(panelRect, maskPaint)
+            }
+            outBitmap
         } catch (t: Throwable) {
             logger.error("ScreenFrameProcessor", "Lỗi chuyển đổi Image sang Bitmap", t)
             null
@@ -67,28 +72,28 @@ class ScreenFrameProcessor(private val logger: DiagnosticLogger) {
     }
 
     /**
-     * Samples pixels along the outer perimeter of [box] to estimate a neutral card background color
-     * for Mode A text replacement, avoiding reading inside excluded overlay areas.
+     * Samples pixels along the outer perimeter of [box] to estimate the real underlying background color.
      */
     fun sampleSurroundingBackground(bitmap: Bitmap, box: Rect): Int {
         val w = bitmap.width
         val h = bitmap.height
-        if (w <= 2 || h <= 2) return 0xFF111827.toInt()
+        if (w <= 2 || h <= 2) return 0xFFF8FAFF.toInt()
 
         val sampleCoords = listOf(
-            (box.left - 6).coerceIn(0, w - 1) to box.centerY().coerceIn(0, h - 1),
-            (box.right + 6).coerceIn(0, w - 1) to box.centerY().coerceIn(0, h - 1),
-            box.centerX().coerceIn(0, w - 1) to (box.top - 6).coerceIn(0, h - 1),
-            box.centerX().coerceIn(0, w - 1) to (box.bottom + 6).coerceIn(0, h - 1)
+            (box.left - 4).coerceIn(0, w - 1) to box.centerY().coerceIn(0, h - 1),
+            (box.right + 4).coerceIn(0, w - 1) to box.centerY().coerceIn(0, h - 1),
+            box.centerX().coerceIn(0, w - 1) to (box.top - 4).coerceIn(0, h - 1),
+            box.centerX().coerceIn(0, w - 1) to (box.bottom + 4).coerceIn(0, h - 1)
         )
 
         var sumR = 0L
         var sumG = 0L
         var sumB = 0L
         var count = 0
+        val panelRect = panelExclusionRect
 
         for ((x, y) in sampleCoords) {
-            if (exclusionRects.any { it.contains(x, y) }) continue
+            if (panelRect != null && panelRect.contains(x, y)) continue
             val pixel = bitmap.getPixel(x, y)
             sumR += Color.red(pixel)
             sumG += Color.green(pixel)
@@ -96,30 +101,15 @@ class ScreenFrameProcessor(private val logger: DiagnosticLogger) {
             count++
         }
 
-        if (count == 0) return 0xFF111827.toInt()
-        val r = (sumR / count).toInt().coerceIn(0, 255)
-        val g = (sumG / count).toInt().coerceIn(0, 255)
-        val b = (sumB / count).toInt().coerceIn(0, 255)
-        return Color.rgb(r, g, b)
+        if (count == 0) return 0xFFF8FAFF.toInt()
+        return Color.rgb(
+            (sumR / count).toInt().coerceIn(0, 255),
+            (sumG / count).toInt().coerceIn(0, 255),
+            (sumB / count).toInt().coerceIn(0, 255)
+        )
     }
 
-    private fun ensureScratchBitmap(width: Int, height: Int): Bitmap {
-        val existing = reusableBitmap
-        if (existing != null && !existing.isRecycled && existing.width == width && existing.height == height) {
-            return existing
-        }
-        existing?.recycle()
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-            reusableBitmap = it
-        }
-    }
-
-    @Synchronized
     fun release() {
-        reusableBitmap?.let {
-            if (!it.isRecycled) it.recycle()
-        }
-        reusableBitmap = null
-        exclusionRects = emptyList()
+        panelExclusionRect = null
     }
 }

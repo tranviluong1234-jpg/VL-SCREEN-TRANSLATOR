@@ -33,6 +33,7 @@ class UserPreferencesStore(private val context: Context) {
         val TARGET_LANG = stringPreferencesKey("target_language")
         val TTS_ENABLED = booleanPreferencesKey("tts_enabled")
         val TTS_RATE = floatPreferencesKey("tts_speech_rate")
+        val AUTO_FIT_FONT = booleanPreferencesKey("auto_fit_font_size")
         val TEXT_SIZE_SP = floatPreferencesKey("overlay_text_size_sp")
         val BG_COLOR = intPreferencesKey("overlay_bg_color")
         val BG_ALPHA = floatPreferencesKey("overlay_bg_alpha")
@@ -50,18 +51,19 @@ class UserPreferencesStore(private val context: Context) {
             targetLanguage = prefs[Keys.TARGET_LANG] ?: "vi",
             ttsEnabled = prefs[Keys.TTS_ENABLED] ?: false,
             ttsSpeechRate = prefs[Keys.TTS_RATE] ?: 1.0f,
+            autoFitFontSize = prefs[Keys.AUTO_FIT_FONT] ?: true,
             overlayTextSizeSp = prefs[Keys.TEXT_SIZE_SP] ?: 14f,
-            overlayBgColorArgb = prefs[Keys.BG_COLOR] ?: 0xFF111827.toInt(),
-            overlayBgAlpha = prefs[Keys.BG_ALPHA] ?: 0.90f,
-            overlayTextColorArgb = prefs[Keys.TEXT_COLOR] ?: 0xFFF8FAFC.toInt(),
+            overlayBgColorArgb = prefs[Keys.BG_COLOR] ?: 0xFFF8FAFF.toInt(),
+            overlayBgAlpha = prefs[Keys.BG_ALPHA] ?: 0.88f,
+            overlayTextColorArgb = prefs[Keys.TEXT_COLOR] ?: 0xFF1E1B4B.toInt(),
             overlayStyle = prefs[Keys.OVERLAY_STYLE]?.let {
                 runCatching { OverlayDisplayStyle.valueOf(it) }.getOrNull()
-            } ?: OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT,
+            } ?: OverlayDisplayStyle.MODE_A_LIQUID_GLASS,
             preferredOcrScript = prefs[Keys.OCR_SCRIPT]?.let {
                 runCatching { OcrScript.valueOf(it) }.getOrNull()
             } ?: OcrScript.AUTO,
             motionDetectIntervalMs = (prefs[Keys.MOTION_INTERVAL] ?: 180L).coerceIn(150L, 250L),
-            scrollSettleDelayMs = (prefs[Keys.SCROLL_SETTLE] ?: 320L).coerceIn(250L, 400L),
+            scrollSettleDelayMs = (prefs[Keys.SCROLL_SETTLE] ?: 300L).coerceIn(250L, 400L),
             maxConcurrentOcr = (prefs[Keys.MAX_OCR] ?: 1).coerceIn(1, 2),
             batterySaverMode = prefs[Keys.BATTERY_SAVER] ?: false
         )
@@ -73,18 +75,19 @@ class UserPreferencesStore(private val context: Context) {
                 targetLanguage = prefs[Keys.TARGET_LANG] ?: "vi",
                 ttsEnabled = prefs[Keys.TTS_ENABLED] ?: false,
                 ttsSpeechRate = prefs[Keys.TTS_RATE] ?: 1.0f,
+                autoFitFontSize = prefs[Keys.AUTO_FIT_FONT] ?: true,
                 overlayTextSizeSp = prefs[Keys.TEXT_SIZE_SP] ?: 14f,
-                overlayBgColorArgb = prefs[Keys.BG_COLOR] ?: 0xFF111827.toInt(),
-                overlayBgAlpha = prefs[Keys.BG_ALPHA] ?: 0.90f,
-                overlayTextColorArgb = prefs[Keys.TEXT_COLOR] ?: 0xFFF8FAFC.toInt(),
+                overlayBgColorArgb = prefs[Keys.BG_COLOR] ?: 0xFFF8FAFF.toInt(),
+                overlayBgAlpha = prefs[Keys.BG_ALPHA] ?: 0.88f,
+                overlayTextColorArgb = prefs[Keys.TEXT_COLOR] ?: 0xFF1E1B4B.toInt(),
                 overlayStyle = prefs[Keys.OVERLAY_STYLE]?.let {
                     runCatching { OverlayDisplayStyle.valueOf(it) }.getOrNull()
-                } ?: OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT,
+                } ?: OverlayDisplayStyle.MODE_A_LIQUID_GLASS,
                 preferredOcrScript = prefs[Keys.OCR_SCRIPT]?.let {
                     runCatching { OcrScript.valueOf(it) }.getOrNull()
                 } ?: OcrScript.AUTO,
                 motionDetectIntervalMs = prefs[Keys.MOTION_INTERVAL] ?: 180L,
-                scrollSettleDelayMs = prefs[Keys.SCROLL_SETTLE] ?: 320L,
+                scrollSettleDelayMs = prefs[Keys.SCROLL_SETTLE] ?: 300L,
                 maxConcurrentOcr = prefs[Keys.MAX_OCR] ?: 1,
                 batterySaverMode = prefs[Keys.BATTERY_SAVER] ?: false
             )
@@ -92,6 +95,7 @@ class UserPreferencesStore(private val context: Context) {
             prefs[Keys.TARGET_LANG] = next.targetLanguage
             prefs[Keys.TTS_ENABLED] = next.ttsEnabled
             prefs[Keys.TTS_RATE] = next.ttsSpeechRate.coerceIn(0.6f, 1.8f)
+            prefs[Keys.AUTO_FIT_FONT] = next.autoFitFontSize
             prefs[Keys.TEXT_SIZE_SP] = next.overlayTextSizeSp.coerceIn(10f, 24f)
             prefs[Keys.BG_COLOR] = next.overlayBgColorArgb
             prefs[Keys.BG_ALPHA] = next.overlayBgAlpha.coerceIn(0.45f, 1.0f)

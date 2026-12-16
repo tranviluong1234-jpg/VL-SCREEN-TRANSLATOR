@@ -1,25 +1,25 @@
 package com.viluong.screentranslator.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val LiquidGlassColorScheme = darkColorScheme(
-    primary = Color(0xFF38BDF8),
-    onPrimary = Color(0xFF062033),
-    secondary = Color(0xFF34D399),
-    onSecondary = Color(0xFF042F24),
-    tertiary = Color(0xFFA78BFA),
-    background = Color(0xFF070D1A),
-    surface = Color(0x1FFFFFFF),
-    surfaceVariant = Color(0x2BFFFFFF),
-    onBackground = Color(0xFFF8FAFC),
-    onSurface = Color(0xFFF1F5F9),
-    onSurfaceVariant = Color(0xFFCBD5E1),
-    outline = Color(0x4DFFFFFF),
-    error = Color(0xFFFB7185),
-    onError = Color(0xFF4C0519)
+private val WhiteBlueVioletGlassScheme = lightColorScheme(
+    primary = Color(0xFF4F46E5),          // Blue-violet (Lam tím)
+    onPrimary = Color.White,
+    secondary = Color(0xFF2563EB),        // Luminous azure blue
+    onSecondary = Color.White,
+    tertiary = Color(0xFF7C3AED),         // Deep violet
+    background = Color(0xFFF8FAFF),       // Crisp white-porcelain base
+    surface = Color(0xCCFFFFFF),          // Frosted white glass
+    surfaceVariant = Color(0xFFE0E7FF),   // Soft indigo-tinted glass
+    onBackground = Color(0xFF0F172A),
+    onSurface = Color(0xFF1E1B4B),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0x99C7D2FE),
+    error = Color(0xFFE11D48),
+    onError = Color.White
 )
 
 @Composable
@@ -27,7 +27,7 @@ fun ViLuongTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = LiquidGlassColorScheme,
+        colorScheme = WhiteBlueVioletGlassScheme,
         content = content
     )
 }

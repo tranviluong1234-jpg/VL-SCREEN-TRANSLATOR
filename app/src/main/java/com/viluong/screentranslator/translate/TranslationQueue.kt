@@ -56,6 +56,7 @@ class TranslationQueue(
                         sourceLanguage = sourceLang,
                         boundingBox = block.boundingBox,
                         readingOrder = block.readingOrder,
+                        averageLineHeightPx = block.averageLineHeightPx,
                         sampledBgColor = block.estimatedBgColor,
                         contentVersion = contentVersion,
                         isFromCache = true
@@ -88,6 +89,7 @@ class TranslationQueue(
                                 sourceLanguage = sourceLang,
                                 boundingBox = block.boundingBox,
                                 readingOrder = block.readingOrder,
+                                averageLineHeightPx = block.averageLineHeightPx,
                                 sampledBgColor = block.estimatedBgColor,
                                 contentVersion = contentVersion,
                                 isFromCache = false

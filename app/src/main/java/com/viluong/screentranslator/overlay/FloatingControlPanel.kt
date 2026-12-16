@@ -61,20 +61,20 @@ class FloatingControlPanel(
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(
-                Color.argb(214, 30, 41, 59),
-                Color.argb(196, 15, 23, 42),
-                Color.argb(214, 12, 74, 110)
+                Color.argb(238, 255, 255, 255),
+                Color.argb(228, 238, 242, 255),
+                Color.argb(232, 224, 231, 255)
             )
         ).apply {
             cornerRadius = dp(24).toFloat()
-            setStroke(dp(1), Color.argb(135, 226, 232, 240))
+            setStroke(dp(1), Color.argb(180, 99, 102, 241))
         }
-        elevation = dp(10).toFloat()
+        elevation = dp(8).toFloat()
 
         // Drag handle grip
         val dragHandle = TextView(context).apply {
             text = "⋮⋮"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#6366F1"))
             textSize = 14f
             setPadding(dp(6), dp(4), dp(6), dp(4))
             contentDescription = "Kéo bảng điều khiển"
@@ -84,37 +84,37 @@ class FloatingControlPanel(
         pauseResumeBtn = createIconButton(
             android.R.drawable.ic_media_pause,
             "Tạm dừng dịch",
-            "#38BDF8"
+            "#4F46E5"
         ) { onPauseResumeClicked() }
 
         ttsBtn = createIconButton(
             android.R.drawable.ic_lock_silent_mode_off,
             "Bật hoặc tắt giọng đọc",
-            "#94A3B8"
+            "#64748B"
         ) { onToggleTtsClicked() }
 
         speakNowBtn = createIconButton(
             android.R.drawable.ic_btn_speak_now,
             "Đọc nội dung đang hiển thị",
-            "#34D399"
+            "#2563EB"
         ) { onSpeakNowClicked() }
 
         settingsBtn = createIconButton(
             android.R.drawable.ic_menu_preferences,
             "Mở cài đặt",
-            "#E2E8F0"
+            "#1E1B4B"
         ) { onOpenSettingsClicked() }
 
         stopBtn = createIconButton(
             android.R.drawable.ic_menu_close_clear_cancel,
             "Tắt dịch màn hình",
-            "#F87171"
+            "#E11D48"
         ) { onStopClicked() }
 
         collapseBtn = createIconButton(
             android.R.drawable.ic_menu_revert,
             "Ẩn bảng điều khiển",
-            "#CBD5E1"
+            "#475569"
         ) { setCollapsed(true) }
 
         expandedRow.orientation = HORIZONTAL
@@ -129,7 +129,7 @@ class FloatingControlPanel(
 
         restoreHandleBtn = TextView(context).apply {
             text = "DỊCH"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#4F46E5"))
             textSize = 12f
             setPadding(dp(10), dp(6), dp(10), dp(6))
             visibility = View.GONE

@@ -25,10 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Manages two decoupled WindowManager overlays:
  *  1) Non-touchable Mode A text overlay (FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE | FLAG_SECURE)
  *     so scrolling and touching underlying apps works seamlessly.
- *  2) Interactive FloatingControlPanel (FLAG_NOT_FOCUSABLE | FLAG_SECURE) that can be dragged anywhere.
- *
- * Also computes safe insets (status bar + navigation bar) and publishes exclusion rectangles
- * to ScreenFrameProcessor so the overlay never triggers a self-capture OCR loop.
+ *  2) Interactive FloatingControlPanel (FLAG_NOT_FOCUSABLE | FLAG_SECURE) with zero full-screen blur
+ *     so underlying app icons and content remain 100% sharp and legible.
  */
 class OverlayManager(
     private val context: Context,
@@ -53,10 +51,11 @@ class OverlayManager(
     private var callbacks: Callbacks? = null
     private var latestItems: List<TranslationOverlayItem> = emptyList()
     private var latestSettings: UserSettings = UserSettings()
-    private var latestPanelBounds: Rect = Rect()
+    private var latestFrameWidth: Int = 0
+    private var latestFrameHeight: Int = 0
     private var isPaused: Boolean = false
 
-    var onExclusionRectsUpdated: ((List<Rect>) -> Unit)? = null
+    var onControlPanelBoundsUpdated: ((Rect?) -> Unit)? = null
 
     private val _isAttached = MutableStateFlow(false)
     val isAttached: StateFlow<Boolean> = _isAttached.asStateFlow()
@@ -83,14 +82,28 @@ class OverlayManager(
         }
     }
 
-    fun updateTranslations(items: List<TranslationOverlayItem>, settings: UserSettings) {
+    fun updateTranslations(
+        items: List<TranslationOverlayItem>,
+        settings: UserSettings,
+        frameWidth: Int = latestFrameWidth,
+        frameHeight: Int = latestFrameHeight
+    ) {
         latestItems = items
         latestSettings = settings
+        if (frameWidth > 0 && frameHeight > 0) {
+            latestFrameWidth = frameWidth
+            latestFrameHeight = frameHeight
+        }
         mainHandler.post {
             val renderer = textRenderer ?: return@post
             val insets = resolveSafeInsets()
-            renderer.updateContent(items, settings, insets)
-            publishExclusionRects()
+            renderer.updateContent(
+                newItems = items,
+                newSettings = settings,
+                newSafeInsets = insets,
+                captureFrameWidth = latestFrameWidth,
+                captureFrameHeight = latestFrameHeight
+            )
         }
     }
 
@@ -99,7 +112,13 @@ class OverlayManager(
         isPaused = paused
         mainHandler.post {
             controlPanel?.updateStates(paused = paused, ttsOn = settings.ttsEnabled)
-            textRenderer?.updateContent(latestItems, settings, resolveSafeInsets())
+            textRenderer?.updateContent(
+                newItems = latestItems,
+                newSettings = settings,
+                newSafeInsets = resolveSafeInsets(),
+                captureFrameWidth = latestFrameWidth,
+                captureFrameHeight = latestFrameHeight
+            )
         }
     }
 
@@ -107,14 +126,19 @@ class OverlayManager(
         latestItems = emptyList()
         mainHandler.post {
             textRenderer?.clearAll()
-            publishExclusionRects()
         }
     }
 
     fun onDisplayMetricsChanged() {
         mainHandler.post {
             if (!_isAttached.value) return@post
-            textRenderer?.updateContent(latestItems, latestSettings, resolveSafeInsets())
+            textRenderer?.updateContent(
+                newItems = latestItems,
+                newSettings = latestSettings,
+                newSafeInsets = resolveSafeInsets(),
+                captureFrameWidth = latestFrameWidth,
+                captureFrameHeight = latestFrameHeight
+            )
             controlPanel?.reportCurrentScreenBounds()
         }
     }
@@ -135,9 +159,8 @@ class OverlayManager(
         controlPanel = null
         panelLayoutParams = null
         latestItems = emptyList()
-        latestPanelBounds = Rect()
         _isAttached.value = false
-        onExclusionRectsUpdated?.invoke(emptyList())
+        onControlPanelBoundsUpdated?.invoke(null)
         logger.info("OverlayManager", "Đã gỡ bỏ toàn bộ lớp phủ")
     }
 
@@ -185,28 +208,24 @@ class OverlayManager(
             },
             onDragBy = { dx, dy -> moveControlPanel(dx, dy) },
             onLayoutBoundsChanged = { rect ->
-                latestPanelBounds = rect
-                publishExclusionRects()
+                onControlPanelBoundsUpdated?.invoke(rect)
             }
         )
         panel.updateStates(paused = isPaused, ttsOn = latestSettings.ttsEnabled)
 
+        // No FLAG_BLUR_BEHIND so underlying phone icons & screen stay razor sharp
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_SECURE or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0,
+                WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = (dm.widthPixels * 0.08f).toInt()
             y = (dm.heightPixels * 0.14f).toInt()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                blurBehindRadius = 28
-            }
         }
 
         windowManager.addView(panel, params)
@@ -239,16 +258,5 @@ class OverlayManager(
             val bottom = if (navResId > 0) context.resources.getDimensionPixelSize(navResId) else 96
             Rect(0, top, 0, bottom)
         }
-    }
-
-    private fun publishExclusionRects() {
-        val rects = mutableListOf<Rect>()
-        if (!latestPanelBounds.isEmpty) {
-            rects.add(Rect(latestPanelBounds))
-        }
-        for (item in latestItems) {
-            rects.add(Rect(item.boundingBox))
-        }
-        onExclusionRectsUpdated?.invoke(rects)
     }
 }

@@ -56,9 +56,9 @@ fun HistoryScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Lịch sử dịch", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Lịch sử dịch", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
             if (items.isNotEmpty()) {
-                TextButton(onClick = onClearAll) { Text("Xóa tất cả") }
+                TextButton(onClick = onClearAll) { Text("Xóa tất cả", color = Color(0xFFE11D48)) }
             }
         }
 
@@ -70,8 +70,8 @@ fun HistoryScreen(
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFF38BDF8),
-                unfocusedBorderColor = Color(0x4DFFFFFF)
+                focusedBorderColor = Color(0xFF4F46E5),
+                unfocusedBorderColor = Color(0x99A5B4FC)
             )
         )
 
@@ -80,7 +80,7 @@ fun HistoryScreen(
                 Text(
                     "Chưa có lịch sử dịch nào được lưu trên thiết bị.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFCBD5E1)
+                    color = Color(0xFF475569)
                 )
             }
         } else {
@@ -91,14 +91,14 @@ fun HistoryScreen(
                             Text(
                                 "${item.sourceLang.uppercase()} → ${item.targetLang.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF38BDF8)
+                                color = Color(0xFF4F46E5)
                             )
-                            Text(item.translatedText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(item.sourceText, style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                            Text(item.translatedText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Color(0xFF0F172A))
+                            Text(item.sourceText, style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onSpeak(item.translatedText) }) { Text("Đọc") }
                                 TextButton(onClick = { clipboard.setText(AnnotatedString(item.translatedText)) }) { Text("Sao chép") }
-                                TextButton(onClick = { onDeleteItem(item.id) }) { Text("Xóa", color = Color(0xFFFDA4AF)) }
+                                TextButton(onClick = { onDeleteItem(item.id) }) { Text("Xóa", color = Color(0xFFE11D48)) }
                             }
                         }
                     }
@@ -124,17 +124,17 @@ fun DiagnosticsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Chẩn đoán & Nhật ký", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Chẩn đoán & Nhật ký", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
         Text(
             "Không ghi lại chữ gốc hoặc bản dịch vào nhật ký nhằm bảo vệ quyền riêng tư.",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFCBD5E1)
+            color = Color(0xFF475569)
         )
 
         LiquidGlassCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("OCR gần nhất: ${snapshot.lastOcrLatencyMs} ms · Dịch gần nhất: ${snapshot.lastTranslationLatencyMs} ms")
-                Text("Tỉ lệ dùng Cache: ${snapshot.cacheHitRatePercent}% · Số vùng hiển thị: ${snapshot.activeBlockCount}")
+                Text("OCR gần nhất: ${snapshot.lastOcrLatencyMs} ms · Dịch gần nhất: ${snapshot.lastTranslationLatencyMs} ms", color = Color(0xFF1E1B4B))
+                Text("Tỉ lệ dùng Cache: ${snapshot.cacheHitRatePercent}% · Số vùng hiển thị: ${snapshot.activeBlockCount}", color = Color(0xFF475569))
             }
         }
 
@@ -154,12 +154,12 @@ fun DiagnosticsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = when (event.severity) {
-                                DiagnosticSeverity.ERROR -> Color(0xFFFB7185)
-                                DiagnosticSeverity.WARNING -> Color(0xFFFBBF24)
-                                DiagnosticSeverity.INFO -> Color(0xFF38BDF8)
+                                DiagnosticSeverity.ERROR -> Color(0xFFE11D48)
+                                DiagnosticSeverity.WARNING -> Color(0xFFD97706)
+                                DiagnosticSeverity.INFO -> Color(0xFF4F46E5)
                             }
                         )
-                        Text(event.message, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE2E8F0))
+                        Text(event.message, style = MaterialTheme.typography.bodySmall, color = Color(0xFF0F172A))
                     }
                 }
             }
@@ -176,26 +176,26 @@ fun AboutScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Thông tin ứng dụng", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Thông tin ứng dụng", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Vĩ Lương Screen Translator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Package: ${BuildConfig.APPLICATION_ID}")
-                Text("Phiên bản: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                Text("Thiết bị hiện tại: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT})")
+                Text("Vĩ Lương Screen Translator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
+                Text("Package: ${BuildConfig.APPLICATION_ID}", color = Color(0xFF475569))
+                Text("Phiên bản: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Color(0xFF475569))
+                Text("Thiết bị hiện tại: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT})", color = Color(0xFF475569))
             }
         }
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Cam kết bảo mật & Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Cam kết bảo mật & Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 Text(
                     "• Ứng dụng không sử dụng API key dịch trực tuyến.\n" +
                         "• Không gửi ảnh chụp màn hình hoặc văn bản lên máy chủ.\n" +
                         "• Ảnh màn hình được xử lý tức thì trong RAM và giải phóng ngay sau mỗi khung hình.\n" +
                         "• Mọi tác vụ OCR, nhận diện ngôn ngữ và dịch sang Tiếng Việt đều chạy trên thiết bị.",
-                    color = Color(0xFFCBD5E1)
+                    color = Color(0xFF475569)
                 )
             }
         }

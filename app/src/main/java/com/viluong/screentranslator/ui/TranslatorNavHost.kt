@@ -94,9 +94,9 @@ fun TranslatorAppShell(
                 if (currentRoute !in topRoutes) {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color(0x40070D1A),
-                            titleContentColor = Color(0xFFF8FAFC),
-                            navigationIconContentColor = Color(0xFFF8FAFC)
+                            containerColor = Color(0xCCFFFFFF),
+                            titleContentColor = Color(0xFF1E1B4B),
+                            navigationIconContentColor = Color(0xFF4F46E5)
                         ),
                         title = { Text("Vĩ Lương Screen Translator") },
                         navigationIcon = {
@@ -115,19 +115,19 @@ fun TranslatorAppShell(
                         .clip(navShape)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0x30FFFFFF), Color(0x4D070D1A))
+                                listOf(Color(0xEBFFFFFF), Color(0xD9E0E7FF))
                             )
                         )
-                        .border(1.dp, Color(0x4DFFFFFF), navShape)
+                        .border(1.dp, Color(0x99A5B4FC), navShape)
                         .navigationBarsPadding()
                 ) {
                     NavigationBar(containerColor = Color.Transparent) {
                         val itemColors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color(0xFF38BDF8),
-                            selectedTextColor = Color(0xFF38BDF8),
-                            indicatorColor = Color(0x2B38BDF8),
-                            unselectedIconColor = Color(0xFFCBD5E1),
-                            unselectedTextColor = Color(0xFFCBD5E1)
+                            selectedIconColor = Color(0xFF4F46E5),
+                            selectedTextColor = Color(0xFF4F46E5),
+                            indicatorColor = Color(0x266366F1),
+                            unselectedIconColor = Color(0xFF64748B),
+                            unselectedTextColor = Color(0xFF64748B)
                         )
                         NavigationBarItem(
                             selected = currentRoute == "home",

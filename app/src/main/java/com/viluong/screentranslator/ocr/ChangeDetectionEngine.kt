@@ -45,7 +45,7 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
      * with minimal CPU/battery overhead.
      */
     @Synchronized
-    fun evaluateFrameChange(bitmap: Bitmap, changeThreshold: Float = 0.045f): FrameDiffResult {
+    fun evaluateFrameChange(bitmap: Bitmap, changeThreshold: Float = 0.015f): FrameDiffResult {
         val currentSig = computeGridSignature(bitmap)
         val prev = previousSignature
 
@@ -69,7 +69,7 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
         for (r in 0 until gridRows) {
             for (c in 0 until gridCols) {
                 val idx = r * gridCols + c
-                if (abs(currentSig[idx] - prev[idx]) > 14) {
+                if (abs(currentSig[idx] - prev[idx]) > 10) {
                     changedCells++
                     if (c < minCol) minCol = c
                     if (c > maxCol) maxCol = c
@@ -134,6 +134,7 @@ class ChangeDetectionEngine(private val logger: DiagnosticLogger) {
                     existingMatch.copy(
                         boundingBox = Rect(block.boundingBox),
                         readingOrder = block.readingOrder,
+                        averageLineHeightPx = block.averageLineHeightPx,
                         sampledBgColor = block.estimatedBgColor ?: existingMatch.sampledBgColor,
                         contentVersion = nextVersion
                     )

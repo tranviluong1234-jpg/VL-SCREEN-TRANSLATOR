@@ -71,12 +71,12 @@ fun HomeScreen(
             text = "Vĩ Lương Screen Translator",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFFF8FAFC)
+            color = Color(0xFF1E1B4B)
         )
         Text(
             text = "Dịch toàn màn hình offline sang Tiếng Việt qua Quick Settings · Xử lý 100% trên thiết bị.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFCBD5E1)
+            color = Color(0xFF475569)
         )
 
         LiquidGlassCard(highlighted = true) {
@@ -90,14 +90,14 @@ fun HomeScreen(
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFF8FAFC)
+                    color = Color(0xFF1E1B4B)
                 )
 
                 snapshot.lastStopReason?.let { reason ->
                     Text(
                         text = "Lần dừng gần nhất: $reason",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFCBD5E1)
+                        color = Color(0xFF475569)
                     )
                 }
 
@@ -107,13 +107,13 @@ fun HomeScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = if (isRunning) {
                         ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFB7185),
-                            contentColor = Color(0xFF4C0519)
+                            containerColor = Color(0xFFE11D48),
+                            contentColor = Color.White
                         )
                     } else {
                         ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF38BDF8),
-                            contentColor = Color(0xFF062033)
+                            containerColor = Color(0xFF4F46E5),
+                            contentColor = Color.White
                         )
                     }
                 ) {
@@ -127,10 +127,11 @@ fun HomeScreen(
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Trạng thái hệ thống", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Trạng thái hệ thống", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 StatusRow("Trạng thái dịch", snapshot.serviceStatus.name)
                 StatusRow("MediaProjection", if (snapshot.mediaProjectionActive) "Đang chụp phiên hiện tại" else "Chưa cấp phiên")
                 StatusRow("Quyền Overlay", if (permissions.canDrawOverlays) "Đã cấp" else "Chưa cấp (Bắt buộc)")
+                StatusRow("Cỡ chữ thông minh", if (settings.autoFitFontSize) "Tự động theo chữ gốc" else "${settings.overlayTextSizeSp.toInt()} sp")
                 StatusRow("OCR trên thiết bị", if (snapshot.ocrBusy) "Đang quét (${snapshot.lastOcrLatencyMs} ms)" else "Sẵn sàng (${settings.preferredOcrScript.name})")
                 StatusRow("Mô hình dịch offline", if (modelsReady) "Sẵn sàng (Việt + $downloadedSources nguồn)" else "Chưa tải đủ mô hình")
                 StatusRow("Giọng đọc Tiếng Việt", if (settings.ttsEnabled) "Đang bật" else "Đang tắt")
@@ -139,14 +140,14 @@ fun HomeScreen(
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Thêm nút DỊCH MÀN HÌNH vào Quick Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Thêm nút DỊCH MÀN HÌNH vào Quick Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 Text(
                     text = "1. Kéo thanh thông báo xuống 2 lần.\n" +
                         "2. Nhấn biểu tượng Chỉnh sửa (bút chì).\n" +
                         "3. Kéo ô \"DỊCH MÀN HÌNH\" lên vùng hoạt động.\n" +
                         "4. Đang ở bất kỳ app nào, chỉ cần chạm ô để dịch và cuộn liên tục.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFCBD5E1)
+                    color = Color(0xFF475569)
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     OutlinedButton(
@@ -170,13 +171,13 @@ fun HomeScreen(
 
         LiquidGlassCard(contentPadding = PaddingValues(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Công cụ & Thiết lập nhanh", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp))
+                Text("Công cụ & Thiết lập nhanh", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp), color = Color(0xFF1E1B4B))
                 NavRow("1. Hướng dẫn cấp quyền & Tối ưu pin", onClick = { onNavigate("permissions") })
                 NavRow("2. Tải & Quản lý 59 mô hình dịch offline", onClick = { onNavigate("models") })
                 NavRow("3. Quản lý ngôn ngữ & OCR", onClick = { onNavigate("languages") })
-                NavRow("4. Cài đặt kiểu hiển thị Liquid Glass & Smart Scroll", onClick = { onNavigate("display") })
-                NavRow("5. Cài đặt kích thước chữ Overlay", onClick = { onNavigate("text_size") })
-                NavRow("6. Cài đặt nền & độ mờ Overlay", onClick = { onNavigate("overlay_bg") })
+                NavRow("4. Cài đặt kiểu hiển thị & Smart Scroll", onClick = { onNavigate("display") })
+                NavRow("5. Cỡ chữ thông minh & kích thước Overlay", onClick = { onNavigate("text_size") })
+                NavRow("6. Cài đặt nền & độ trong suốt Overlay", onClick = { onNavigate("overlay_bg") })
                 NavRow("7. Cài đặt giọng đọc Tiếng Việt (TTS)", onClick = { onNavigate("tts") })
                 NavRow("8. Lịch sử dịch (Room Database)", onClick = { onNavigate("history") })
                 NavRow("9. Chẩn đoán & Nhật ký hệ thống", onClick = { onNavigate("diagnostics") })
@@ -201,12 +202,12 @@ fun PermissionsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Hướng dẫn cấp quyền", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Hướng dẫn cấp quyền", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
 
         PermissionCard(
             title = "1. Quyền Hiển thị trên ứng dụng khác (Overlay)",
             granted = permissions.canDrawOverlays,
-            description = "Bắt buộc để đặt lớp chữ dịch Tiếng Việt đè lên chữ gốc và hiển thị bảng điều khiển nổi Liquid Glass.",
+            description = "Bắt buộc để đặt lớp chữ dịch Tiếng Việt đè lên chữ gốc và hiển thị bảng điều khiển nổi.",
             buttonLabel = "Mở cài đặt Overlay",
             onAction = onRequestOverlay
         )
@@ -229,12 +230,12 @@ fun PermissionsScreen(
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("4. Quyền MediaProjection (Theo từng phiên)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("4. Quyền MediaProjection (Theo từng phiên)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 Text(
                     "Từ Android 14 trở lên, quyền chụp màn hình được hệ thống yêu cầu mỗi lần bắt đầu phiên dịch mới. " +
                         "Ứng dụng không lưu token cũ và tự giải phóng hoàn toàn khi dừng.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFCBD5E1)
+                    color = Color(0xFF475569)
                 )
             }
         }
@@ -242,12 +243,12 @@ fun PermissionsScreen(
         if (permissions.isHonorDevice) {
             LiquidGlassCard(highlighted = true) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Lưu ý thiết bị HONOR / MagicOS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Lưu ý thiết bị HONOR / MagicOS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                     Text(
                         "Trên MagicOS, hãy vào Cài đặt > Pin > Khởi chạy ứng dụng, tắt 'Quản lý tự động' cho Vĩ Lương Screen Translator " +
                             "và bật cả 3 tùy chọn: Tự khởi chạy, Khởi chạy phụ, Chạy trong nền.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFCBD5E1)
+                        color = Color(0xFF475569)
                     )
                 }
             }
@@ -271,16 +272,16 @@ fun LanguagesScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Quản lý ngôn ngữ & OCR", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Quản lý ngôn ngữ & OCR", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
         Text(
             "Ngôn ngữ đích luôn cố định là Tiếng Việt. Ngôn ngữ nguồn được nhận diện tự động theo từng đoạn văn bản.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFCBD5E1)
+            color = Color(0xFF475569)
         )
 
         LiquidGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Bộ chữ OCR ưu tiên", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Bộ chữ OCR ưu tiên", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                 OcrScript.entries.forEach { script ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -291,12 +292,12 @@ fun LanguagesScreen(
                             onClick = { onSelectScript(script) }
                         )
                         Column(modifier = Modifier.padding(start = 8.dp)) {
-                            Text(script.displayName, style = MaterialTheme.typography.bodyMedium)
+                            Text(script.displayName, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF0F172A))
                             if (!script.mlKitSupported) {
                                 Text(
                                     "Giới hạn thư viện: ML Kit OCR v2 chưa hỗ trợ nhận diện chữ Thái offline.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = Color(0xFFE11D48)
                                 )
                             }
                         }
@@ -328,7 +329,7 @@ fun ModelsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Gói ngôn ngữ dịch offline (${packs.size})", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Gói ngôn ngữ dịch offline (${packs.size})", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1E1B4B))
 
         LiquidGlassCard(highlighted = true) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,7 +340,7 @@ fun ModelsScreen(
                         "Không phát hiện kết nối mạng · Nếu bạn đang bật VPN/4G, vẫn có thể thử nhấn Tải để ML Kit kiểm tra lại."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (networkAvailable) Color(0xFFBAE6FD) else Color(0xFFFDA4AF)
+                    color = if (networkAvailable) Color(0xFF3730A3) else Color(0xFFBE123C)
                 )
 
                 Button(
@@ -349,7 +350,7 @@ fun ModelsScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     if (bundleDownloading) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         Spacer(modifier = Modifier.padding(4.dp))
                         Text("Đang tải bộ thiết yếu...")
                     } else {
@@ -375,8 +376,8 @@ fun ModelsScreen(
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFF38BDF8),
-                unfocusedBorderColor = Color(0x4DFFFFFF)
+                focusedBorderColor = Color(0xFF4F46E5),
+                unfocusedBorderColor = Color(0x99A5B4FC)
             )
         )
 
@@ -388,14 +389,14 @@ fun ModelsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(pack.displayNameVi, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(pack.displayNameVi, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E1B4B))
                         Text(
                             text = "${if (pack.isDownloaded) "Đã tải sẵn offline" else "Chưa tải"} · ${pack.ocrNote}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (pack.isDownloaded) Color(0xFF6EE7B7) else Color(0xFFCBD5E1)
+                            color = if (pack.isDownloaded) Color(0xFF059669) else Color(0xFF475569)
                         )
                         pack.errorMessage?.let { err ->
-                            Text(err, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFB7185))
+                            Text(err, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE11D48))
                         }
                     }
 
@@ -404,7 +405,7 @@ fun ModelsScreen(
                     when {
                         pack.isDownloading -> CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                         pack.isDownloaded -> TextButton(onClick = { onDelete(pack.languageCode) }) {
-                            Text("Xóa", color = Color(0xFFFDA4AF))
+                            Text("Xóa", color = Color(0xFFE11D48))
                         }
                         else -> Button(
                             onClick = { onDownload(pack.languageCode) },
@@ -425,8 +426,8 @@ private fun StatusRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Color(0xFFF8FAFC))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Color(0xFF1E1B4B))
     }
 }
 
@@ -435,10 +436,10 @@ private fun NavRow(label: String, onClick: () -> Unit) {
     Column {
         TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                Text(label, color = Color(0xFFE2E8F0))
+                Text(label, color = Color(0xFF1E1B4B))
             }
         }
-        HorizontalDivider(color = Color(0x1FFFFFFF))
+        HorizontalDivider(color = Color(0x33A5B4FC))
     }
 }
 
@@ -453,14 +454,14 @@ private fun PermissionCard(
     LiquidGlassCard(highlighted = !granted) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF1E1B4B))
                 Text(
                     if (granted) "Đã cấp" else "Chưa cấp",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (granted) Color(0xFF34D399) else Color(0xFFFB7185)
+                    color = if (granted) Color(0xFF059669) else Color(0xFFE11D48)
                 )
             }
-            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
             if (!granted) {
                 Button(onClick = onAction, shape = RoundedCornerShape(12.dp)) {
                     Text(buttonLabel)
