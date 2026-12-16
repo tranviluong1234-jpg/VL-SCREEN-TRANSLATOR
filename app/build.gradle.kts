@@ -87,7 +87,6 @@ android {
         noCompress += listOf("tflite", "lite")
     }
 
-    // Cấu hình môi trường Unit Test với Robolectric + JDK 17
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -143,11 +142,11 @@ dependencies {
     implementation(libs.mlkit.language.id)
     implementation(libs.mlkit.translate)
 
-    // Unit Test dependencies
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:shadows-playservices:4.14.1")
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
