@@ -1,5 +1,6 @@
 package com.viluong.screentranslator
 
+import android.content.Context
 import android.graphics.Rect
 import com.viluong.screentranslator.diagnostics.DiagnosticLogger
 import com.viluong.screentranslator.model.OcrBlock
@@ -8,14 +9,32 @@ import com.viluong.screentranslator.model.TranslationOverlayItem
 import com.viluong.screentranslator.ocr.ChangeDetectionEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ChangeDetectionEngineTest {
+
+    @Before
+    fun setUp() {
+        val context = RuntimeEnvironment.getApplication()
+        try {
+            val mlKitContextClass = Class.forName("com.google.mlkit.common.sdkinternal.MlKitContext")
+            val initializeMethod = mlKitContextClass.getDeclaredMethod(
+                "initializeIfNeeded",
+                Context::class.java
+            )
+            initializeMethod.isAccessible = true
+            initializeMethod.invoke(null, context)
+        } catch (_: Throwable) {
+            // Bỏ qua nếu đã khởi tạo hoặc môi trường không cần
+        }
+    }
 
     private fun rect(left: Int, top: Int, right: Int, bottom: Int): Rect =
         Rect(left, top, right, bottom)
