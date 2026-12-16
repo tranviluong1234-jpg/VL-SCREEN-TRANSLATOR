@@ -1,0 +1,109 @@
+package com.viluong.screentranslator.model
+
+import android.graphics.Rect
+
+enum class ServiceStatus {
+    INACTIVE,
+    STARTING,
+    ACTIVE,
+    PAUSED,
+    ERROR
+}
+
+enum class OcrScript(val displayName: String, val mlKitSupported: Boolean) {
+    AUTO("Tự động đa ngôn ngữ", true),
+    LATIN("Latin (Anh, Pháp, Đức, Tây Ban Nha...)", true),
+    CHINESE("Tiếng Trung (Giản thể & Phồn thể)", true),
+    JAPANESE("Tiếng Nhật", true),
+    KOREAN("Tiếng Hàn", true),
+    DEVANAGARI("Devanagari (Hindi...)", true),
+    THAI("Tiếng Thái (Cần OCR bổ sung)", false)
+}
+
+enum class OverlayDisplayStyle(val displayName: String) {
+    MODE_A_SOLID_BLOCK("Chế độ A — Che chữ gốc & đặt bản dịch"),
+    MODE_A_ADAPTIVE_TINT("Chế độ A — Lấy mẫu màu nền xung quanh")
+}
+
+data class OcrBlock(
+    val id: String,
+    val text: String,
+    val boundingBox: Rect,
+    val lineCount: Int,
+    val readingOrder: Int,
+    val scriptHint: OcrScript,
+    val estimatedBgColor: Int? = null
+)
+
+data class DetectedLanguageResult(
+    val languageCode: String,
+    val confidence: Float,
+    val isReliable: Boolean,
+    val shouldTranslate: Boolean,
+    val skipReason: String? = null
+)
+
+data class TranslationOverlayItem(
+    val id: String,
+    val sourceText: String,
+    val translatedText: String,
+    val sourceLanguage: String,
+    val boundingBox: Rect,
+    val readingOrder: Int,
+    val sampledBgColor: Int? = null,
+    val contentVersion: Long,
+    val isFromCache: Boolean = false
+)
+
+data class LanguagePackInfo(
+    val languageCode: String,
+    val displayNameVi: String,
+    val ocrSupported: Boolean,
+    val ocrNote: String,
+    val isDownloaded: Boolean,
+    val isDownloading: Boolean = false,
+    val errorMessage: String? = null
+)
+
+enum class DiagnosticSeverity {
+    INFO,
+    WARNING,
+    ERROR
+}
+
+data class DiagnosticEvent(
+    val id: Long,
+    val timestampMs: Long,
+    val tag: String,
+    val severity: DiagnosticSeverity,
+    val message: String
+)
+
+data class UserSettings(
+    val targetLanguage: String = "vi",
+    val ttsEnabled: Boolean = false,
+    val ttsSpeechRate: Float = 1.0f,
+    val overlayTextSizeSp: Float = 14f,
+    val overlayBgColorArgb: Int = 0xFF111827.toInt(),
+    val overlayBgAlpha: Float = 0.90f,
+    val overlayTextColorArgb: Int = 0xFFF8FAFC.toInt(),
+    val overlayStyle: OverlayDisplayStyle = OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT,
+    val preferredOcrScript: OcrScript = OcrScript.AUTO,
+    val motionDetectIntervalMs: Long = 180L,
+    val scrollSettleDelayMs: Long = 320L,
+    val maxConcurrentOcr: Int = 1,
+    val batterySaverMode: Boolean = false
+)
+
+data class RuntimeSnapshot(
+    val serviceStatus: ServiceStatus = ServiceStatus.INACTIVE,
+    val mediaProjectionActive: Boolean = false,
+    val overlayAttached: Boolean = false,
+    val ocrBusy: Boolean = false,
+    val activeBlockCount: Int = 0,
+    val lastOcrLatencyMs: Long = 0L,
+    val lastTranslationLatencyMs: Long = 0L,
+    val cacheHitRatePercent: Int = 0,
+    val lastStopReason: String? = null,
+    val lastError: String? = null
+)

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Vĩ Lương Screen Translator</string>
+    <string name="settings_title">Cài đặt Vĩ Lương Translator</string>
+    <string name="qs_tile_label">DỊCH MÀN HÌNH</string>
+    <string name="qs_tile_subtitle_active">Đang dịch màn hình</string>
+    <string name="qs_tile_subtitle_inactive">Nhấn để dịch toàn màn hình</string>
+    <string name="qs_tile_subtitle_unavailable">Thiếu quyền hoặc mô hình</string>
+    <string name="notification_channel_name">Dịch màn hình liên tục</string>
+    <string name="notification_channel_desc">Thông báo duy trì phiên chụp và dịch màn hình offline</string>
+    <string name="notification_title_active">Đang dịch màn hình sang Tiếng Việt</string>
+    <string name="notification_title_paused">Đã tạm dừng dịch màn hình</string>
+    <string name="notification_action_pause">Tạm dừng</string>
+    <string name="notification_action_resume">Tiếp tục</string>
+    <string name="notification_action_stop">Dừng dịch</string>
+</resources>
