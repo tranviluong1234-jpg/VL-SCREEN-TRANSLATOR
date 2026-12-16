@@ -121,10 +121,30 @@ class TextReplacementRenderer(context: Context) : View(context) {
         val rectF = RectF(left, top, left + boxWidth, min(safeBottom.toFloat(), top + boxHeight))
 
         bgPaint.color = baseBgColor
-        canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, bgPaint)
+        if (settings.overlayStyle == OverlayDisplayStyle.MODE_A_LIQUID_GLASS) {
+            val topColor = ColorUtils.blendARGB(baseBgColor, Color.WHITE, 0.16f)
+            val bottomColor = ColorUtils.blendARGB(baseBgColor, Color.parseColor("#0284C7"), 0.18f)
+            bgPaint.shader = android.graphics.LinearGradient(
+                rectF.left,
+                rectF.top,
+                rectF.right,
+                rectF.bottom,
+                topColor,
+                bottomColor,
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(rectF, dpToPx(10f), dpToPx(10f), bgPaint)
+            bgPaint.shader = null
 
-        borderPaint.color = ColorUtils.setAlphaComponent(baseTextColor, 38)
-        canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, borderPaint)
+            borderPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 115)
+            canvas.drawRoundRect(rectF, dpToPx(10f), dpToPx(10f), borderPaint)
+        } else {
+            bgPaint.shader = null
+            canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, bgPaint)
+
+            borderPaint.color = ColorUtils.setAlphaComponent(baseTextColor, 38)
+            canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, borderPaint)
+        }
 
         canvas.save()
         canvas.clipRect(rectF)
@@ -135,16 +155,20 @@ class TextReplacementRenderer(context: Context) : View(context) {
 
     private fun resolveBackgroundColor(item: TranslationOverlayItem): Int {
         val alphaInt = (settings.overlayBgAlpha.coerceIn(0.45f, 1.0f) * 255).toInt()
-        val base = if (settings.overlayStyle == OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT && item.sampledBgColor != null) {
-            item.sampledBgColor
-        } else {
-            settings.overlayBgColorArgb
+        val base = when (settings.overlayStyle) {
+            OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT -> item.sampledBgColor ?: settings.overlayBgColorArgb
+            OverlayDisplayStyle.MODE_A_LIQUID_GLASS -> item.sampledBgColor ?: settings.overlayBgColorArgb
+            OverlayDisplayStyle.MODE_A_SOLID_BLOCK -> settings.overlayBgColorArgb
         }
         return ColorUtils.setAlphaComponent(base, alphaInt)
     }
 
     private fun resolveTextColor(item: TranslationOverlayItem): Int {
-        return if (settings.overlayStyle == OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT && item.sampledBgColor != null) {
+        return if (
+            (settings.overlayStyle == OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT ||
+                settings.overlayStyle == OverlayDisplayStyle.MODE_A_LIQUID_GLASS) &&
+            item.sampledBgColor != null
+        ) {
             val luminance = ColorUtils.calculateLuminance(item.sampledBgColor)
             if (luminance > 0.45) Color.parseColor("#0F172A") else Color.parseColor("#F8FAFC")
         } else {

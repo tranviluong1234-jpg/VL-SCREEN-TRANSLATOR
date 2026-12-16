@@ -21,8 +21,9 @@ enum class OcrScript(val displayName: String, val mlKitSupported: Boolean) {
 }
 
 enum class OverlayDisplayStyle(val displayName: String) {
-    MODE_A_SOLID_BLOCK("Chế độ A — Che chữ gốc & đặt bản dịch"),
-    MODE_A_ADAPTIVE_TINT("Chế độ A — Lấy mẫu màu nền xung quanh")
+    MODE_A_LIQUID_GLASS("Chế độ A — Kính lỏng (Liquid Glass)"),
+    MODE_A_ADAPTIVE_TINT("Chế độ A — Lấy mẫu màu nền xung quanh"),
+    MODE_A_SOLID_BLOCK("Chế độ A — Che chữ gốc bằng nền đặc")
 }
 
 data class OcrBlock(
@@ -84,10 +85,10 @@ data class UserSettings(
     val ttsEnabled: Boolean = false,
     val ttsSpeechRate: Float = 1.0f,
     val overlayTextSizeSp: Float = 14f,
-    val overlayBgColorArgb: Int = 0xFF111827.toInt(),
-    val overlayBgAlpha: Float = 0.90f,
+    val overlayBgColorArgb: Int = 0xFF0F172A.toInt(),
+    val overlayBgAlpha: Float = 0.86f,
     val overlayTextColorArgb: Int = 0xFFF8FAFC.toInt(),
-    val overlayStyle: OverlayDisplayStyle = OverlayDisplayStyle.MODE_A_ADAPTIVE_TINT,
+    val overlayStyle: OverlayDisplayStyle = OverlayDisplayStyle.MODE_A_LIQUID_GLASS,
     val preferredOcrScript: OcrScript = OcrScript.AUTO,
     val motionDetectIntervalMs: Long = 180L,
     val scrollSettleDelayMs: Long = 320L,

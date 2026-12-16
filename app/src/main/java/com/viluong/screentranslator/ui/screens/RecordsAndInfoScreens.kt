@@ -3,6 +3,7 @@ package com.viluong.screentranslator.ui.screens
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,16 +11,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -30,6 +33,7 @@ import com.viluong.screentranslator.data.TranslationHistoryEntity
 import com.viluong.screentranslator.model.DiagnosticEvent
 import com.viluong.screentranslator.model.DiagnosticSeverity
 import com.viluong.screentranslator.model.RuntimeSnapshot
+import com.viluong.screentranslator.ui.theme.LiquidGlassCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,31 +67,38 @@ fun HistoryScreen(
             onValueChange = onQueryChange,
             label = { Text("Tìm kiếm nội dung đã dịch") },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF38BDF8),
+                unfocusedBorderColor = Color(0x4DFFFFFF)
+            )
         )
 
         if (items.isEmpty()) {
-            Text(
-                "Chưa có lịch sử dịch nào được lưu trên thiết bị.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            LiquidGlassCard {
+                Text(
+                    "Chưa có lịch sử dịch nào được lưu trên thiết bị.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFCBD5E1)
+                )
+            }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(items, key = { it.id }) { item ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LiquidGlassCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 "${item.sourceLang.uppercase()} → ${item.targetLang.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = Color(0xFF38BDF8)
                             )
                             Text(item.translatedText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(item.sourceText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(item.sourceText, style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onSpeak(item.translatedText) }) { Text("Đọc") }
                                 TextButton(onClick = { clipboard.setText(AnnotatedString(item.translatedText)) }) { Text("Sao chép") }
-                                TextButton(onClick = { onDeleteItem(item.id) }) { Text("Xóa") }
+                                TextButton(onClick = { onDeleteItem(item.id) }) { Text("Xóa", color = Color(0xFFFDA4AF)) }
                             }
                         }
                     }
@@ -117,38 +128,38 @@ fun DiagnosticsScreen(
         Text(
             "Không ghi lại chữ gốc hoặc bản dịch vào nhật ký nhằm bảo vệ quyền riêng tư.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = Color(0xFFCBD5E1)
         )
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LiquidGlassCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("OCR gần nhất: ${snapshot.lastOcrLatencyMs} ms · Dịch gần nhất: ${snapshot.lastTranslationLatencyMs} ms")
                 Text("Tỉ lệ dùng Cache: ${snapshot.cacheHitRatePercent}% · Số vùng hiển thị: ${snapshot.activeBlockCount}")
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { clipboard.setText(AnnotatedString(onExportText())) }) {
+            Button(onClick = { clipboard.setText(AnnotatedString(onExportText())) }, shape = RoundedCornerShape(12.dp)) {
                 Text("Sao chép nhật ký")
             }
-            OutlinedButton(onClick = onClear) { Text("Xóa nhật ký") }
+            OutlinedButton(onClick = onClear, shape = RoundedCornerShape(12.dp)) { Text("Xóa nhật ký") }
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(events, key = { it.id }) { event ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(10.dp)) {
+                LiquidGlassCard(cornerRadius = 16.dp, contentPadding = PaddingValues(12.dp)) {
+                    Column {
                         Text(
                             "${formatter.format(Date(event.timestampMs))} · ${event.severity} · ${event.tag}",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = when (event.severity) {
-                                DiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
-                                DiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
-                                DiagnosticSeverity.INFO -> MaterialTheme.colorScheme.primary
+                                DiagnosticSeverity.ERROR -> Color(0xFFFB7185)
+                                DiagnosticSeverity.WARNING -> Color(0xFFFBBF24)
+                                DiagnosticSeverity.INFO -> Color(0xFF38BDF8)
                             }
                         )
-                        Text(event.message, style = MaterialTheme.typography.bodySmall)
+                        Text(event.message, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE2E8F0))
                     }
                 }
             }
@@ -167,8 +178,8 @@ fun AboutScreen() {
     ) {
         Text("Thông tin ứng dụng", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LiquidGlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Vĩ Lương Screen Translator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Package: ${BuildConfig.APPLICATION_ID}")
                 Text("Phiên bản: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
@@ -176,14 +187,15 @@ fun AboutScreen() {
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LiquidGlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Cam kết bảo mật & Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     "• Ứng dụng không sử dụng API key dịch trực tuyến.\n" +
                         "• Không gửi ảnh chụp màn hình hoặc văn bản lên máy chủ.\n" +
                         "• Ảnh màn hình được xử lý tức thì trong RAM và giải phóng ngay sau mỗi khung hình.\n" +
-                        "• Mọi tác vụ OCR, nhận diện ngôn ngữ và dịch sang Tiếng Việt đều chạy trên thiết bị."
+                        "• Mọi tác vụ OCR, nhận diện ngôn ngữ và dịch sang Tiếng Việt đều chạy trên thiết bị.",
+                    color = Color(0xFFCBD5E1)
                 )
             }
         }

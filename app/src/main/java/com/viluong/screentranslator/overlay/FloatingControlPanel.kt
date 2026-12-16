@@ -58,12 +58,18 @@ class FloatingControlPanel(
         gravity = Gravity.CENTER_VERTICAL
         val pad = dp(6)
         setPadding(pad, pad, pad, pad)
-        background = GradientDrawable().apply {
-            setColor(Color.argb(232, 15, 23, 42))
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), Color.argb(70, 148, 163, 184))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.argb(214, 30, 41, 59),
+                Color.argb(196, 15, 23, 42),
+                Color.argb(214, 12, 74, 110)
+            )
+        ).apply {
+            cornerRadius = dp(24).toFloat()
+            setStroke(dp(1), Color.argb(135, 226, 232, 240))
         }
-        elevation = dp(6).toFloat()
+        elevation = dp(10).toFloat()
 
         // Drag handle grip
         val dragHandle = TextView(context).apply {

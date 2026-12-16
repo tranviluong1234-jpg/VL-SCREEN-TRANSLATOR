@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,8 +35,32 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
 
     val runtimeSnapshot: StateFlow<RuntimeSnapshot> = ScreenCaptureService.snapshot
     val languagePacks: StateFlow<List<LanguagePackInfo>> = app.languagePackManager.packs
+    val networkConnected: StateFlow<Boolean> = app.languagePackManager.networkConnected
     val diagnosticEvents: StateFlow<List<DiagnosticEvent>> = app.diagnosticLogger.events
     val ttsState: StateFlow<VietnameseTtsEngine.TtsState> = app.ttsEngine.state
+
+    private val _modelSearchQuery = MutableStateFlow("")
+    val modelSearchQuery: StateFlow<String> = _modelSearchQuery.asStateFlow()
+
+    val filteredLanguagePacks: StateFlow<List<LanguagePackInfo>> = combine(
+        app.languagePackManager.packs,
+        _modelSearchQuery
+    ) { packs, query ->
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) packs
+        else packs.filter {
+            it.displayNameVi.lowercase().contains(q) ||
+                it.languageCode.lowercase().contains(q) ||
+                it.ocrNote.lowercase().contains(q)
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    private val _bundleDownloading = MutableStateFlow(false)
+    val bundleDownloading: StateFlow<Boolean> = _bundleDownloading.asStateFlow()
 
     private val _historyQuery = MutableStateFlow("")
     val historyQuery: StateFlow<String> = _historyQuery.asStateFlow()
@@ -121,13 +146,34 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun setModelSearchQuery(query: String) {
+        _modelSearchQuery.value = query
+    }
+
     fun downloadLanguageModel(code: String) {
         viewModelScope.launch {
-            val res = app.languagePackManager.downloadModel(code)
+            val res = app.languagePackManager.downloadModel(code, requireWifi = false)
             res.onSuccess {
                 _actionFeedback.value = "Đã tải xong gói ngôn ngữ '$code' để dịch offline."
             }.onFailure { err ->
                 _actionFeedback.value = err.message ?: "Không thể tải gói ngôn ngữ '$code'."
+            }
+        }
+    }
+
+    fun downloadEssentialBundle() {
+        if (_bundleDownloading.value) return
+        viewModelScope.launch {
+            _bundleDownloading.value = true
+            try {
+                val res = app.languagePackManager.downloadEssentialBundle()
+                res.onSuccess { count ->
+                    _actionFeedback.value = "Đã sẵn sàng $count/5 gói ngôn ngữ thiết yếu (Việt, Anh, Trung, Nhật, Hàn)."
+                }.onFailure { err ->
+                    _actionFeedback.value = err.message ?: "Tải bộ ngôn ngữ thiết yếu thất bại."
+                }
+            } finally {
+                _bundleDownloading.value = false
             }
         }
     }
